@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --color-pine-canvas: #0b291b;
+  --color-pine-rich: #0f3724;
+  --color-pine-card: #081e14;
+  --color-ink-black: #06170f;
+  --color-jade: #1e6f4a;
+  --color-jade-hover: #248257;
+  --color-jade-soft: #6ec495;
+  --color-ivory: #f3f5ef;
+  --color-sage-muted: #b8cabe;
+  --color-gold-muted: #d2b470;
+}
+
+@layer base {
+  html {
+    background-color: #0b291b;
+    color: #f3f5ef;
+    font-family: var(--font-sans);
+  }
+
+  body {
+    overflow-x: clip;
+    background: linear-gradient(180deg, #0e3322 0%, #0b291b 48%, #071b12 100%);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Slow drifting deep botanical forest aura */
+@keyframes hero-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(-4%, 3%, 0) scale(1.08);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+}
+
+@keyframes hero-drift-alt {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1.02);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(5%, -4%, 0) scale(1.1);
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.02);
+    opacity: 0.5;
+  }
+}
+
+.hero-glow-a {
+  animation: hero-drift 18s ease-in-out infinite;
+}
+
+.hero-glow-b {
+  animation: hero-drift-alt 24s ease-in-out infinite;
+}
+
+/* Continuous smooth marquee */
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 30s linear infinite;
+}
+
+.marquee-wrap:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+/* Staggered hero entrance */
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.enter-up {
+  animation: enter-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.enter-delay-1 {
+  animation-delay: 70ms;
+}
+
+.enter-delay-2 {
+  animation-delay: 140ms;
+}
+
+.enter-delay-3 {
+  animation-delay: 210ms;
+}
+
+.enter-delay-4 {
+  animation-delay: 280ms;
+}
+
+/* Scroll reveal */
+.reveal-section {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Custom dark select chevron */
+select.select-dark {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236ec495' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  padding-right: 2rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-glow-a,
+  .hero-glow-b,
+  .marquee-track,
+  .enter-up {
+    animation: none;
+  }
+
+  .reveal-section {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}

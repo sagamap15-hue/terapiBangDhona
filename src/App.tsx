@@ -1,0 +1,1739 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  Award,
+  Check,
+  Clock,
+  Compass,
+  Copy,
+  Hand,
+  HeartHandshake,
+  Layers,
+  Leaf,
+  MapPin,
+  MessageCircle,
+  Minus,
+  Plus,
+  Search,
+  ShoppingBag,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
+
+/* ============================================================================
+   1. KONFIGURASI UTAMA (Gampang diedit di sini)
+   ============================================================================ */
+
+const BUSINESS_INFO = {
+  brand: 'Terapi Bang Dhona',
+  tagline: 'Pijat & Hipnoterapi',
+  whatsappNumber: '6287786276777',
+  whatsappDisplay: '0877-8627-6777',
+  tiktokHandle: '@terapi_bangdhona',
+  tiktokUrl: 'https://www.tiktok.com/@terapi_bangdhona',
+  googleRating: '5,0',
+  googleReviewCount: 11,
+  openHours: 'Tutup pukul 22.00',
+  address:
+    'Jl. Lenteng Agung Tim. Blok Realita No.2, RT.4/RW.1, Srengseng Sawah, Kec. Jagakarsa, Kota Jakarta Selatan, DKI Jakarta 12640 (belakang Halte/JPO Universitas Indonesia)',
+  shortLocation: 'Jagakarsa, Jakarta Selatan',
+  mapsUrl: 'https://maps.app.goo.gl/qh9XhvRrHNjDphT3A',
+  prinsip: 'Fleksibel sesuai kemampuan, saling menghargai dalam pelayanan.',
+  prinsipNote: 'Nominal yang tertera adalah panduan, bukan tarif mutlak.',
+  catatanLayanan:
+    'Terapi pendamping untuk kenyamanan tubuh dan ketenangan pikiran, bukan pengganti pemeriksaan atau pengobatan medis.',
+  catatanMinyak:
+    'Hanya untuk pemakaian luar. Hindari area mata dan luka terbuka. Hentikan pemakaian jika terjadi iritasi. Ini minyak pijat, bukan obat.',
+};
+
+/* Semua URL gambar asli di satu objek — tanpa gambar AI */
+const IMAGES = {
+  heroProfil: '/assets/aistudio/9b04ffa9-d44c-445e-931a-da794d162611_aad68730.jpeg',
+  minyakRelaksasi: '/assets/aistudio/b958c8dd-61b6-4192-b135-5cfb37e9ea05_1265473a.jpeg',
+  minyakSuperHangat: '/assets/aistudio/291ae38c-e8dc-4d77-b9d3-209fde720d7c_5e3f3ac4.jpeg',
+  minyakDuet: '/assets/aistudio/1457211a-1b9a-4aa5-a72a-92592b646f94_b0bca753.jpeg',
+  sertifikat: '/assets/sertifikat_bang_dhona.jpg',
+  // Opsional: isi URL foto asli layanan pijat/hipnoterapi di bawah kalau nanti ada
+  pijatTerapi: '',
+  pijatTradisional: '',
+  pijatKombinasi: '',
+  hipnoterapi: '',
+};
+
+/* Helper membuat link chat WhatsApp otomatis */
+function buildWhatsAppUrl(message: string): string {
+  return `https://wa.me/${BUSINESS_INFO.whatsappNumber}?text=${encodeURIComponent(message)}`;
+}
+
+const QUICK_WA_TOPICS = [
+  {
+    label: 'Tanya Jadwal',
+    message: 'Halo Bang Dhona, mau tanya jadwal kosong hari ini atau besok.',
+  },
+  {
+    label: 'Konsultasi Keluhan',
+    message: 'Halo Bang Dhona, saya mau konsultasi dulu soal keluhan saya.',
+  },
+  {
+    label: 'Pesan Homecare',
+    message: 'Halo Bang Dhona, saya mau booking layanan homecare ke alamat saya.',
+  },
+  {
+    label: 'Pesan Minyak',
+    message: 'Halo Bang Dhona, saya mau pesan Minyak Terapi Bang Dhona (100 ml).',
+  },
+];
+
+/* ============================================================================
+   2. DATA LAYANAN & PRODUK (Satu array, gampang diubah)
+   ============================================================================ */
+
+type CategoryKey = 'semua' | 'pijat' | 'hipnoterapi' | 'minyak';
+type ServiceLocation = 'Di tempat' | 'Homecare';
+type ServiceVisualKey = 'terapi' | 'tradisional' | 'kombinasi' | 'hipnoterapi';
+
+interface PackageOption {
+  label: ServiceLocation;
+  priceText: string;
+}
+
+interface ApproachOption {
+  value: string;
+  label: string;
+  summary: string;
+}
+
+interface CatalogItem {
+  id: string;
+  category: Exclude<CategoryKey, 'semua'>;
+  categoryLabel: string;
+  name: string;
+  description: string;
+  image?: string;
+  visualKey?: ServiceVisualKey;
+  visualLabel?: string;
+  isOil: boolean;
+  volume?: string;
+  fixedPrice?: number;
+  packages?: PackageOption[];
+  approaches?: ApproachOption[];
+  note?: string;
+}
+
+const CATALOG_ITEMS: CatalogItem[] = [
+  {
+    id: 'pijat-terapi',
+    category: 'pijat',
+    categoryLabel: 'Pijat',
+    name: 'Pijat Terapi',
+    description: 'Akupresur, refleksi, stretching, kretek — fokus keluhan utama.',
+    image: IMAGES.pijatTerapi,
+    visualKey: 'terapi',
+    visualLabel: 'Akupresur · Refleksi · Kretek',
+    isOil: false,
+    packages: [
+      { label: 'Di tempat', priceText: 'Rp50.000–150.000' },
+      { label: 'Homecare', priceText: 'Rp100.000–200.000' },
+    ],
+  },
+  {
+    id: 'pijat-tradisional',
+    category: 'pijat',
+    categoryLabel: 'Pijat',
+    name: 'Pijat Tradisional',
+    description: 'Full body untuk badan capek, pegal, dan otot kaku.',
+    image: IMAGES.pijatTradisional,
+    visualKey: 'tradisional',
+    visualLabel: 'Full Body Relaksasi',
+    isOil: false,
+    packages: [
+      { label: 'Di tempat', priceText: 'Rp100.000–200.000' },
+      { label: 'Homecare', priceText: 'Rp150.000–250.000' },
+    ],
+  },
+  {
+    id: 'pijat-kombinasi',
+    category: 'pijat',
+    categoryLabel: 'Pijat',
+    name: 'Pijat Terapi + Tradisional',
+    description: 'Full body menyeluruh ditambah penanganan titik keluhan.',
+    image: IMAGES.pijatKombinasi,
+    visualKey: 'kombinasi',
+    visualLabel: 'Full Body + Fokus Keluhan',
+    isOil: false,
+    packages: [
+      { label: 'Di tempat', priceText: 'Rp150.000–300.000' },
+      { label: 'Homecare', priceText: 'Rp200.000–350.000' },
+    ],
+  },
+  {
+    id: 'hipnoterapi-personal',
+    category: 'hipnoterapi',
+    categoryLabel: 'Hipnoterapi',
+    name: 'Hipnoterapi Personal',
+    description: 'Sesi pendampingan tenang, pilihan konvensional atau spiritual.',
+    image: IMAGES.hipnoterapi,
+    visualKey: 'hipnoterapi',
+    visualLabel: 'Konvensional · Munajat Batin',
+    isOil: false,
+    approaches: [
+      {
+        value: 'Hipnosis Konvensional',
+        label: 'Hipnosis Konvensional',
+        summary: 'Untuk stres, cemas, overthinking, dan pola kebiasaan.',
+      },
+      {
+        value: 'Hipnosis Spiritual',
+        label: 'Hipnosis Spiritual (Munajat Batin)',
+        summary:
+          'Relaksasi, muhasabah, doa batin, sugesti positif. Opsional tambah ruqyah.',
+      },
+    ],
+    packages: [
+      { label: 'Di tempat', priceText: 'Rp50.000–150.000' },
+      { label: 'Homecare', priceText: 'Rp100.000–200.000' },
+    ],
+  },
+  {
+    id: 'minyak-relaksasi',
+    category: 'minyak',
+    categoryLabel: 'Minyak Racikan',
+    name: 'Minyak Terapi Relaksasi',
+    description: 'Hangat, nyaman, dan lembut untuk pijat harian.',
+    image: IMAGES.minyakRelaksasi,
+    isOil: true,
+    volume: '100 ml',
+    fixedPrice: 35000,
+    note: 'Belum termasuk ongkir',
+  },
+  {
+    id: 'minyak-super-hangat',
+    category: 'minyak',
+    categoryLabel: 'Minyak Racikan',
+    name: 'Minyak Terapi Super Hangat',
+    description: 'Hangat lebih kuat dan tahan lama untuk keluhan otot & sendi.',
+    image: IMAGES.minyakSuperHangat,
+    isOil: true,
+    volume: '100 ml',
+    fixedPrice: 40000,
+    note: 'Belum termasuk ongkir',
+  },
+  {
+    id: 'minyak-duet',
+    category: 'minyak',
+    categoryLabel: 'Minyak Racikan',
+    name: 'Paket 2 Botol (Relaksasi + Super Hangat)',
+    description: 'Satu botol hangat lembut dan satu botol super hangat.',
+    image: IMAGES.minyakDuet,
+    isOil: true,
+    volume: '2 × 100 ml',
+    fixedPrice: 75000,
+    note: 'Belum termasuk ongkir',
+  },
+];
+
+const CATEGORY_TABS: { key: CategoryKey; label: string }[] = [
+  { key: 'semua', label: 'Semua' },
+  { key: 'pijat', label: 'Pijat' },
+  { key: 'hipnoterapi', label: 'Hipnoterapi' },
+  { key: 'minyak', label: 'Minyak' },
+];
+
+const MARQUEE_WORDS = [
+  'Pijat Terapi',
+  'Pijat Tradisional',
+  'Hipnoterapi',
+  'Minyak Racikan Asli',
+];
+
+/* ============================================================================
+   3. TIPE KERANJANG & UTILITAS
+   ============================================================================ */
+
+interface CartItem {
+  cartKey: string;
+  itemId: string;
+  name: string;
+  category: Exclude<CategoryKey, 'semua'>;
+  variantLabel: string;
+  isOil: boolean;
+  unitPrice?: number;
+  priceRangeText?: string;
+  isHomecare?: boolean;
+  qty: number;
+}
+
+const STORAGE_KEY = 'terapi-bang-dhona-cart-v1';
+
+function formatRupiah(amount: number): string {
+  return 'Rp' + amount.toLocaleString('id-ID');
+}
+
+function loadInitialCart(): CartItem[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/* ============================================================================
+   4. VISUAL KARTU (Foto asli produk & panel tipografis non-AI untuk layanan)
+   ============================================================================ */
+
+function ServiceCoverPanel({
+  visualKey,
+  label,
+  title,
+}: {
+  visualKey: ServiceVisualKey;
+  label?: string;
+  title: string;
+}) {
+  const Icon =
+    visualKey === 'terapi'
+      ? Hand
+      : visualKey === 'tradisional'
+      ? Leaf
+      : visualKey === 'kombinasi'
+      ? Layers
+      : Compass;
+
+  const indexCode =
+    visualKey === 'terapi'
+      ? '01'
+      : visualKey === 'tradisional'
+      ? '02'
+      : visualKey === 'kombinasi'
+      ? '03'
+      : '04';
+
+  return (
+    <div className="relative flex h-full w-full flex-col justify-between overflow-hidden rounded-lg border border-[#3a8d63]/28 bg-gradient-to-br from-[#12452f] via-[#0c2f20] to-[#061810] p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#6ec495]/30 bg-[#06170f]/60 text-[#6ec495] sm:h-9 sm:w-9">
+          <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" aria-hidden="true" />
+        </span>
+        <span className="tabular-nums text-[11px] font-medium tracking-wider text-[#d2b470]">
+          {indexCode}
+        </span>
+      </div>
+
+      <div className="mt-2">
+        <p className="font-display line-clamp-1 text-sm font-medium text-[#f3f5ef] sm:text-base">
+          {title}
+        </p>
+        {label && (
+          <p className="mt-0.5 line-clamp-1 text-[11px] text-[#b8cabe] sm:text-xs">
+            {label}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CardMedia({ item }: { item: CatalogItem }) {
+  const [failed, setFailed] = useState(false);
+
+  // Minyak asli Bang Dhona: pakai foto botol asli di atas alas putih bersih agar menyatu rapi
+  if (item.isOil && item.image && !failed) {
+    return (
+      <div className="flex h-full w-full items-center justify-center rounded-lg bg-[#fafaf7] p-2 sm:p-3">
+        <img
+          src={item.image}
+          alt={item.name}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+        />
+      </div>
+    );
+  }
+
+  // Jika nanti user menambahkan foto asli untuk layanan pijat/hipnoterapi
+  if (!item.isOil && item.image && !failed) {
+    return (
+      <div className="h-full w-full overflow-hidden rounded-lg bg-[#07160d]">
+        <img
+          src={item.image}
+          alt={item.name}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+        />
+      </div>
+    );
+  }
+
+  // Panel tipografis hijau-hitam bersih (tanpa gambar AI)
+  return (
+    <ServiceCoverPanel
+      visualKey={item.visualKey ?? 'terapi'}
+      label={item.visualLabel}
+      title={item.name}
+    />
+  );
+}
+
+/* ============================================================================
+   5. APLIKASI UTAMA
+   ============================================================================ */
+
+export default function App() {
+  const [activeCategory, setActiveCategory] = useState<CategoryKey>('semua');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [cart, setCart] = useState<CartItem[]>(loadInitialCart);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [addedFeedback, setAddedFeedback] = useState<Record<string, boolean>>({});
+  const [copiedMessage, setCopiedMessage] = useState(false);
+
+  // Pilihan dropdown tiap kartu layanan
+  const [selectedPackages, setSelectedPackages] = useState<Record<string, ServiceLocation>>({
+    'pijat-terapi': 'Di tempat',
+    'pijat-tradisional': 'Di tempat',
+    'pijat-kombinasi': 'Di tempat',
+    'hipnoterapi-personal': 'Di tempat',
+  });
+  const [selectedApproach, setSelectedApproach] = useState<string>('Hipnosis Konvensional');
+
+  // Form singkat sebelum kirim WhatsApp
+  const [customerName, setCustomerName] = useState('');
+  const [bookingDateTime, setBookingDateTime] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [customerNote, setCustomerNote] = useState('');
+  const [formError, setFormError] = useState('');
+
+  // Simpan keranjang ke localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // Abaikan jika storage penuh atau diblokir browser
+    }
+  }, [cart]);
+
+  // Tutup drawer dengan Escape + kunci scroll body saat terbuka
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsCartOpen(false);
+    };
+    if (isCartOpen) {
+      document.body.style.overflow = 'hidden';
+      window.addEventListener('keydown', onKeyDown);
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isCartOpen]);
+
+  // Scroll fade-up animation
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const root = pageRef.current;
+    if (!root) return;
+    const els = root.querySelectorAll<HTMLElement>('.reveal-section');
+    if (typeof IntersectionObserver === 'undefined') {
+      els.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+    );
+    els.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
+  // Filter item katalog
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return CATALOG_ITEMS.filter((item) => {
+      const matchCategory = activeCategory === 'semua' || item.category === activeCategory;
+      if (!matchCategory) return false;
+      if (!q) return true;
+      const haystack = `${item.name} ${item.categoryLabel} ${item.description} ${
+        item.approaches?.map((a) => `${a.label} ${a.summary}`).join(' ') ?? ''
+      }`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [activeCategory, searchQuery]);
+
+  // Ringkasan keranjang
+  const cartSummary = useMemo(() => {
+    const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+    const oilTotal = cart.reduce(
+      (sum, item) => sum + (item.isOil && item.unitPrice ? item.unitPrice * item.qty : 0),
+      0
+    );
+    const hasService = cart.some((item) => !item.isOil);
+    const hasOil = cart.some((item) => item.isOil);
+    const hasHomecare = cart.some((item) => item.isHomecare);
+
+    let barTotalText = 'Rp0';
+    if (hasOil && hasService) {
+      barTotalText = `${formatRupiah(oilTotal)} + layanan`;
+    } else if (hasOil) {
+      barTotalText = formatRupiah(oilTotal);
+    } else if (hasService) {
+      barTotalText = 'Sesuai kesepakatan';
+    }
+
+    return { totalQty, oilTotal, hasService, hasOil, hasHomecare, barTotalText };
+  }, [cart]);
+
+  // Tambah ke keranjang
+  const handleAddToCart = (item: CatalogItem) => {
+    let variantLabel = item.volume ?? '100 ml';
+    let priceRangeText: string | undefined;
+    let isHomecare = false;
+
+    if (!item.isOil && item.packages) {
+      const loc = selectedPackages[item.id] ?? 'Di tempat';
+      const pkg = item.packages.find((p) => p.label === loc) ?? item.packages[0];
+      priceRangeText = pkg.priceText;
+      isHomecare = pkg.label === 'Homecare';
+      variantLabel = item.approaches ? `${selectedApproach} · ${pkg.label}` : pkg.label;
+    }
+
+    const cartKey = `${item.id}__${variantLabel}`;
+    setCart((prev) => {
+      const existing = prev.find((entry) => entry.cartKey === cartKey);
+      if (existing) {
+        return prev.map((entry) =>
+          entry.cartKey === cartKey ? { ...entry, qty: entry.qty + 1 } : entry
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartKey,
+          itemId: item.id,
+          name: item.name,
+          category: item.category,
+          variantLabel,
+          isOil: item.isOil,
+          unitPrice: item.fixedPrice,
+          priceRangeText,
+          isHomecare,
+          qty: 1,
+        },
+      ];
+    });
+
+    setAddedFeedback((prev) => ({ ...prev, [item.id]: true }));
+    window.setTimeout(() => {
+      setAddedFeedback((prev) => ({ ...prev, [item.id]: false }));
+    }, 1100);
+  };
+
+  const updateCartQty = (cartKey: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((entry) =>
+          entry.cartKey === cartKey ? { ...entry, qty: entry.qty + delta } : entry
+        )
+        .filter((entry) => entry.qty > 0)
+    );
+  };
+
+  const removeCartItem = (cartKey: string) => {
+    setCart((prev) => prev.filter((entry) => entry.cartKey !== cartKey));
+  };
+
+  // Teks pesan otomatis WhatsApp
+  const whatsappMessageText = useMemo(() => {
+    const lines: string[] = ['Halo Bang Dhona, saya mau pesan:'];
+    cart.forEach((item, index) => {
+      if (item.isOil && item.unitPrice) {
+        lines.push(
+          `${index + 1}. ${item.name} (${item.variantLabel}) x${item.qty} — ${formatRupiah(
+            item.unitPrice * item.qty
+          )}`
+        );
+      } else {
+        lines.push(
+          `${index + 1}. ${item.name} (${item.variantLabel}) x${item.qty} — kisaran ${item.priceRangeText}`
+        );
+      }
+    });
+
+    if (cartSummary.hasOil && cartSummary.hasService) {
+      lines.push(
+        `Total minyak: ${formatRupiah(cartSummary.oilTotal)} (belum ongkir) + layanan sesuai kesepakatan`
+      );
+    } else if (cartSummary.hasOil) {
+      lines.push(`Total minyak: ${formatRupiah(cartSummary.oilTotal)} (belum ongkir)`);
+    } else if (cartSummary.hasService) {
+      lines.push('Nominal layanan disepakati via WhatsApp.');
+    }
+
+    lines.push(`Nama: ${customerName.trim() || '-'}`);
+    if (cartSummary.hasHomecare || cartSummary.hasOil || customerAddress.trim()) {
+      lines.push(`Alamat/lokasi: ${customerAddress.trim() || '-'}`);
+    } else {
+      lines.push('Lokasi sesi: Di tempat (Jagakarsa)');
+    }
+    if (cartSummary.hasService || bookingDateTime.trim()) {
+      lines.push(`Tanggal & jam: ${bookingDateTime.trim() || '-'}`);
+    }
+    if (customerNote.trim()) {
+      lines.push(`Catatan: ${customerNote.trim()}`);
+    }
+
+    return lines.join('\n');
+  }, [cart, cartSummary, customerName, customerAddress, bookingDateTime, customerNote]);
+
+  const whatsappOrderUrl = useMemo(
+    () => buildWhatsAppUrl(whatsappMessageText),
+    [whatsappMessageText]
+  );
+
+  const directChatUrl = useMemo(
+    () => buildWhatsAppUrl('Halo Bang Dhona, saya mau tanya jadwal dan booking terapi.'),
+    []
+  );
+
+  const handleOrderLinkClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (cart.length === 0) {
+      e.preventDefault();
+      setFormError('Pilih layanan atau minyak dulu sebelum pesan.');
+      return;
+    }
+    if (!customerName.trim()) {
+      e.preventDefault();
+      setFormError('Isi nama dulu biar Bang Dhona gampang menyapa.');
+      return;
+    }
+    if ((cartSummary.hasHomecare || cartSummary.hasOil) && !customerAddress.trim()) {
+      e.preventDefault();
+      setFormError('Isi alamat untuk keperluan homecare atau pengiriman minyak.');
+      return;
+    }
+    setFormError('');
+  };
+
+  const handleCopyMessage = async () => {
+    try {
+      await navigator.clipboard.writeText(whatsappMessageText);
+      setCopiedMessage(true);
+      window.setTimeout(() => setCopiedMessage(false), 1600);
+    } catch {
+      // Abaikan jika browser menolak akses clipboard
+    }
+  };
+
+  const activeApproachInfo = CATALOG_ITEMS.find(
+    (item) => item.id === 'hipnoterapi-personal'
+  )?.approaches?.find((a) => a.value === selectedApproach);
+
+  return (
+    <div
+      ref={pageRef}
+      className="min-h-screen bg-gradient-to-b from-[#0e3322] via-[#0b291b] to-[#071b12] text-[#f3f5ef]"
+    >
+      {/* ====================================================================
+          TOP BAR (3 zona bersih, hijau gelap pekat)
+          ==================================================================== */}
+      <header className="sticky top-0 z-30 border-b border-[#3a8d63]/25 bg-[#06170f]/94 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6 lg:px-8">
+          <a
+            href="#beranda"
+            className="font-display shrink-0 whitespace-nowrap text-base font-medium tracking-tight text-[#f3f5ef] sm:text-lg"
+          >
+            Terapi Bang Dhona
+          </a>
+
+          <nav
+            aria-label="Navigasi utama"
+            className="hidden items-center gap-7 text-sm text-[#b8cabe] md:flex"
+          >
+            <a
+              href="#layanan"
+              className="shrink-0 whitespace-nowrap transition-colors hover:text-[#f3f5ef]"
+            >
+              Layanan
+            </a>
+            <a
+              href="#minyak"
+              className="shrink-0 whitespace-nowrap transition-colors hover:text-[#f3f5ef]"
+            >
+              Minyak
+            </a>
+            <a
+              href="#tentang"
+              className="shrink-0 whitespace-nowrap transition-colors hover:text-[#f3f5ef]"
+            >
+              Tentang
+            </a>
+            <a
+              href="#lokasi"
+              className="shrink-0 whitespace-nowrap transition-colors hover:text-[#f3f5ef]"
+            >
+              Lokasi
+            </a>
+          </nav>
+
+          <a
+            href={directChatUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-[#1e6f4a] px-3.5 text-xs font-medium text-[#f3f5ef] transition-colors hover:bg-[#248257] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d2b470] sm:px-4 sm:text-sm"
+          >
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Chat WA</span>
+          </a>
+        </div>
+      </header>
+
+      <main className="pb-28">
+        {/* ====================================================================
+            1. HERO HEADER (Hijau hutan tua yang tenang & berkelas)
+            ==================================================================== */}
+        <section
+          id="beranda"
+          className="relative overflow-hidden border-b border-[#3a8d63]/25 bg-gradient-to-br from-[#12422d] via-[#0d3121] to-[#061810]"
+        >
+          {/* Ambient drifting deep-forest glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+          >
+            <div className="hero-glow-a absolute -top-24 -left-24 h-[420px] w-[420px] rounded-full bg-[#1a6241]/38 blur-[120px]" />
+            <div className="hero-glow-b absolute -right-24 bottom-0 h-[380px] w-[460px] rounded-full bg-[#04110b]/55 blur-[110px]" />
+          </div>
+
+          <div className="relative mx-auto grid max-w-6xl grid-cols-1 items-stretch gap-8 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-14">
+            {/* Kolom kiri: teks & CTA langsung ke WhatsApp */}
+            <div className="flex flex-col justify-center lg:col-span-6">
+              <p className="enter-up text-xs font-semibold tracking-[0.14em] text-[#d2b470] uppercase">
+                {BUSINESS_INFO.tagline}
+              </p>
+
+              <h1
+                className="enter-up enter-delay-1 font-display mt-2.5 text-[clamp(2.35rem,4.5vw,3.7rem)] leading-[1.04] font-medium tracking-tight text-[#f3f5ef]"
+                style={{ textWrap: 'balance' }}
+              >
+                TERAPI BANG DHONA
+              </h1>
+
+              <p className="enter-up enter-delay-2 mt-4 max-w-md text-[15px] leading-relaxed text-[#dce6de] sm:text-base">
+                Badan pegal? Sini dipijat. Pikiran penuh? Yuk dirapikan pelan-pelan.
+              </p>
+
+              <div className="enter-up enter-delay-2 mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#c7d7cc] sm:text-sm">
+                <span className="inline-flex items-center gap-1 font-medium text-[#f3f5ef]">
+                  <Star className="h-3.5 w-3.5 fill-[#d2b470] text-[#d2b470]" aria-hidden="true" />
+                  <span className="tabular-nums">{BUSINESS_INFO.googleRating}</span>
+                  <span className="font-normal text-[#b8cabe]">
+                    ({BUSINESS_INFO.googleReviewCount} ulasan Google)
+                  </span>
+                </span>
+                <span className="text-[#d2b470]" aria-hidden="true">
+                  ·
+                </span>
+                <span>{BUSINESS_INFO.shortLocation}</span>
+                <span className="text-[#d2b470]" aria-hidden="true">
+                  ·
+                </span>
+                <span>{BUSINESS_INFO.openHours}</span>
+              </div>
+
+              <div className="enter-up enter-delay-3 mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href={directChatUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#1e6f4a] px-5 py-2.5 text-sm font-medium text-[#f3f5ef] shadow-md transition-all duration-150 hover:bg-[#248257] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d2b470]"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <span>Chat &amp; Booking WhatsApp</span>
+                </a>
+
+                <a
+                  href={BUSINESS_INFO.tiktokUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#3a8d63]/55 bg-[#06170f]/65 px-4 py-2.5 text-sm font-medium text-[#f3f5ef] transition-all duration-150 hover:border-[#d2b470]/65 hover:bg-[#06170f]/90 active:scale-[0.98]"
+                >
+                  <span>TikTok {BUSINESS_INFO.tiktokHandle}</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#6ec495]" aria-hidden="true" />
+                </a>
+              </div>
+
+              {/* Tombol chat cepat otomatis ke WhatsApp */}
+              <div className="enter-up enter-delay-4 mt-5">
+                <p className="mb-2 text-xs text-[#b8cabe]">Langsung chat via WhatsApp:</p>
+                <div className="flex flex-wrap gap-2">
+                  {QUICK_WA_TOPICS.map((topic) => (
+                    <a
+                      key={topic.label}
+                      href={buildWhatsAppUrl(topic.message)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 whitespace-nowrap rounded-md border border-[#3a8d63]/40 bg-[#06170f]/55 px-3 text-xs font-medium text-[#dce6de] transition-colors hover:border-[#6ec495] hover:bg-[#0a2418]"
+                    >
+                      <span>{topic.label}</span>
+                      <ArrowUpRight className="h-3 w-3 text-[#6ec495]" aria-hidden="true" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Kolom kanan: Foto asli & logo resmi Terapi Bang Dhona (bingkai lanskap rapi) */}
+            <div className="enter-up enter-delay-4 flex items-center lg:col-span-6">
+              <div className="flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#3a8d63]/40 bg-black p-2 shadow-[0_24px_55px_-22px_rgba(0,0,0,0.82)] sm:p-3">
+                <img
+                  src={IMAGES.heroProfil}
+                  alt="Profil dan logo resmi Terapi Bang Dhona — Pijat Terapi & Hipnoterapi 0877 8627 6777"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Marquee berjalan */}
+          <div
+            aria-label="Layanan utama"
+            className="marquee-wrap relative overflow-hidden border-t border-[#3a8d63]/25 bg-[#06170f]/90 py-3"
+          >
+            <div className="marquee-track">
+              {[0, 1, 2, 3].map((copy) => (
+                <div
+                  key={copy}
+                  aria-hidden={copy > 0}
+                  className="flex shrink-0 items-center gap-8 pr-8 text-xs font-medium tracking-[0.14em] text-[#dce6de] uppercase sm:text-[13px]"
+                >
+                  {MARQUEE_WORDS.map((word) => (
+                    <span
+                      key={`${copy}-${word}`}
+                      className="flex items-center gap-8 whitespace-nowrap"
+                    >
+                      <span>{word}</span>
+                      <span className="text-[#d2b470]" aria-hidden="true">
+                        •
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ====================================================================
+            2. KATALOG (Terpisah rapi: Layanan Pijat/Hipnoterapi vs Minyak Racikan)
+            ==================================================================== */}
+        <section id="katalog" className="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 sm:pt-14 lg:px-8">
+          {/* Toolbar pencarian & filter kategori */}
+          <div className="reveal-section flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h2
+                className="font-display text-2xl font-medium tracking-tight text-[#f3f5ef] sm:text-3xl"
+                style={{ textWrap: 'balance' }}
+              >
+                Katalog Terapi &amp; Minyak
+              </h2>
+              <p className="mt-1.5 max-w-xl text-sm text-[#c7d7cc]">
+                Layanan terapi dan minyak racikan dipisah biar mudah dipilih. Semua
+                pesanan otomatis terhubung ke WhatsApp Bang Dhona.
+              </p>
+            </div>
+
+            {/* Search bar */}
+            <div className="relative w-full lg:max-w-xs">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#b8cabe]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari layanan atau produk..."
+                aria-label="Cari layanan atau produk"
+                className="h-11 w-full rounded-lg border border-[#3a8d63]/40 bg-[#06170f]/75 pr-9 pl-10 text-sm text-[#f3f5ef] placeholder-[#b8cabe]/75 transition-colors focus:border-[#6ec495] focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Hapus pencarian"
+                  className="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-[#b8cabe] hover:text-[#f3f5ef]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Tab kategori */}
+          <div
+            role="tablist"
+            aria-label="Filter kategori"
+            className="reveal-section mt-6 flex items-center gap-2 overflow-x-auto pb-1"
+          >
+            {CATEGORY_TABS.map((tab) => {
+              const isActive = activeCategory === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveCategory(tab.key)}
+                  className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-lg px-4 text-sm font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d2b470] ${
+                    isActive
+                      ? 'bg-[#1e6f4a] text-[#f3f5ef]'
+                      : 'border border-[#3a8d63]/35 bg-[#06170f]/60 text-[#dce6de] hover:border-[#6ec495]/70 hover:bg-[#081f14]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Hasil pencarian / pemisahan 2 grup jelas */}
+          {(() => {
+            const serviceItems = filteredItems.filter((item) => !item.isOil);
+            const oilItems = filteredItems.filter((item) => item.isOil);
+
+            const renderCard = (item: CatalogItem, extraClass = '') => {
+              const selectedLoc = selectedPackages[item.id] ?? 'Di tempat';
+              const activePkg = item.packages?.find((p) => p.label === selectedLoc);
+              const priceDisplay = item.isOil
+                ? formatRupiah(item.fixedPrice ?? 0)
+                : activePkg?.priceText ?? '';
+              const isAdded = Boolean(addedFeedback[item.id]);
+
+              return (
+                <article
+                  key={item.id}
+                  className={`group flex flex-col overflow-hidden rounded-xl border border-[#3a8d63]/28 bg-[#081e14] shadow-[0_14px_32px_-20px_rgba(0,0,0,0.72)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#6ec495]/55 hover:bg-[#0b261a] active:translate-y-0 ${extraClass}`}
+                >
+                  {/* Area visual lanskap seragam */}
+                  <div className="p-2 pb-0 sm:p-3 sm:pb-0">
+                    <div className="aspect-[16/10] w-full overflow-hidden rounded-lg">
+                      <CardMedia item={item} />
+                    </div>
+                  </div>
+
+                  {/* Isi kartu */}
+                  <div className="flex flex-1 flex-col p-3 sm:p-4">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#b8cabe] sm:text-xs">
+                      <span>{item.categoryLabel}</span>
+                      {item.volume && (
+                        <>
+                          <span className="text-[#d2b470]" aria-hidden="true">
+                            ·
+                          </span>
+                          <span>{item.volume}</span>
+                        </>
+                      )}
+                    </div>
+
+                    <h3 className="font-display mt-1 text-[15px] leading-snug font-medium text-[#f3f5ef] sm:text-lg">
+                      {item.name}
+                    </h3>
+
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#b8cabe] sm:text-[13px]">
+                      {item.description}
+                    </p>
+
+                    {/* Dropdown Pilihan Paket */}
+                    <div className="mt-3 space-y-2 sm:mt-4">
+                      {!item.isOil && item.approaches && (
+                        <div>
+                          <label
+                            htmlFor={`approach-${item.id}`}
+                            className="mb-1 block text-[11px] text-[#b8cabe]"
+                          >
+                            Jenis Hipnosis
+                          </label>
+                          <select
+                            id={`approach-${item.id}`}
+                            value={selectedApproach}
+                            onChange={(e) => setSelectedApproach(e.target.value)}
+                            className="select-dark h-9 w-full rounded-md border border-[#3a8d63]/40 bg-[#06170f] px-2.5 text-xs text-[#f3f5ef] focus:border-[#6ec495] focus:outline-none sm:h-10 sm:text-[13px]"
+                          >
+                            {item.approaches.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.value}
+                              </option>
+                            ))}
+                          </select>
+                          {activeApproachInfo && (
+                            <p className="mt-1 hidden text-[11px] leading-snug text-[#b8cabe]/90 sm:block">
+                              {activeApproachInfo.summary}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {!item.isOil && item.packages && (
+                        <div>
+                          <label
+                            htmlFor={`pkg-${item.id}`}
+                            className="mb-1 block text-[11px] text-[#b8cabe]"
+                          >
+                            Pilih Paket
+                          </label>
+                          <select
+                            id={`pkg-${item.id}`}
+                            value={selectedLoc}
+                            onChange={(e) =>
+                              setSelectedPackages((prev) => ({
+                                ...prev,
+                                [item.id]: e.target.value as ServiceLocation,
+                              }))
+                            }
+                            className="select-dark h-9 w-full rounded-md border border-[#3a8d63]/40 bg-[#06170f] px-2.5 text-xs text-[#f3f5ef] focus:border-[#6ec495] focus:outline-none sm:h-10 sm:text-[13px]"
+                          >
+                            {item.packages.map((pkg) => (
+                              <option key={pkg.label} value={pkg.label}>
+                                {pkg.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      {item.isOil && (
+                        <div>
+                          <span className="mb-1 block text-[11px] text-[#b8cabe]">
+                            Kemasan Asli
+                          </span>
+                          <div className="flex h-9 items-center rounded-md border border-[#3a8d63]/30 bg-[#06170f]/75 px-2.5 text-xs text-[#dce6de] sm:h-10 sm:text-[13px]">
+                            {item.volume}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Harga & Tombol Tambah sejajar */}
+                    <div className="mt-auto pt-3.5 sm:pt-4">
+                      <div className="border-t border-[#3a8d63]/22 pt-3">
+                        <div className="tabular-nums text-[13px] font-semibold text-[#f3f5ef] sm:text-[15px]">
+                          {priceDisplay}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[#b8cabe]">
+                          {item.isOil ? item.note : 'Nominal disepakati via WA'}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleAddToCart(item)}
+                        className={`mt-2.5 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d2b470] sm:mt-3 sm:min-h-[42px] sm:text-sm ${
+                          isAdded
+                            ? 'bg-[#2a8a5f] text-[#f3f5ef]'
+                            : 'bg-[#1e6f4a] text-[#f3f5ef] hover:bg-[#248257]'
+                        }`}
+                      >
+                        {isAdded ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Ditambahkan</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Tambah</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            };
+
+            if (filteredItems.length === 0) {
+              return (
+                <div className="mt-10 rounded-xl border border-[#3a8d63]/30 bg-[#081e14] px-6 py-12 text-center">
+                  <p className="font-display text-lg text-[#f3f5ef]">Tidak ada yang cocok</p>
+                  <p className="mt-1 text-sm text-[#b8cabe]">
+                    Coba kata kunci lain atau pilih tab &ldquo;Semua&rdquo;.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setActiveCategory('semua');
+                    }}
+                    className="mt-5 inline-flex min-h-[40px] items-center rounded-lg bg-[#1e6f4a] px-4 text-sm font-medium text-[#f3f5ef] hover:bg-[#248257]"
+                  >
+                    Tampilkan semua
+                  </button>
+                </div>
+              );
+            }
+
+            return (
+              <div className="mt-10 space-y-14">
+                {/* Bagian 1: Layanan Pijat & Hipnoterapi */}
+                {serviceItems.length > 0 && (
+                  <div id="layanan" className="scroll-mt-20">
+                    <div className="flex flex-col gap-1 border-b border-[#3a8d63]/25 pb-4 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <p className="text-xs font-semibold tracking-[0.12em] text-[#d2b470] uppercase">
+                          Sesi Terapi
+                        </p>
+                        <h3 className="font-display mt-1 text-xl font-medium text-[#f3f5ef] sm:text-2xl">
+                          Layanan Pijat &amp; Hipnoterapi
+                        </h3>
+                      </div>
+                      <p className="text-xs text-[#b8cabe] sm:text-sm">
+                        Di tempat &amp; Homecare · Nominal disepakati via WA
+                      </p>
+                    </div>
+
+                    <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:gap-6">
+                      {serviceItems.map((item) => renderCard(item))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Bagian 2: Minyak Racikan Bang Dhona (terpisah jelas) */}
+                {oilItems.length > 0 && (
+                  <div
+                    id="minyak"
+                    className={`scroll-mt-20 ${
+                      serviceItems.length > 0
+                        ? 'border-t border-[#3a8d63]/30 pt-12'
+                        : ''
+                    }`}
+                  >
+                    <div className="flex flex-col gap-1 border-b border-[#3a8d63]/25 pb-4 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <p className="text-xs font-semibold tracking-[0.12em] text-[#d2b470] uppercase">
+                          Produk Fisik
+                        </p>
+                        <h3 className="font-display mt-1 text-xl font-medium text-[#f3f5ef] sm:text-2xl">
+                          Minyak Racikan Bang Dhona
+                        </h3>
+                      </div>
+                      <p className="text-xs text-[#b8cabe] sm:text-sm">
+                        Kemasan asli 100 ml · Harga belum termasuk ongkir
+                      </p>
+                    </div>
+
+                    <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 lg:gap-6">
+                      {oilItems.map((item, idx) =>
+                        renderCard(
+                          item,
+                          oilItems.length === 3 && idx === 2
+                            ? 'col-span-2 md:col-span-1'
+                            : ''
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </section>
+
+        {/* ====================================================================
+            3. TENTANG, SERTIFIKAT ASLI & PRINSIP PELAYANAN
+            ==================================================================== */}
+        <section
+          id="tentang"
+          className="reveal-section border-y border-[#3a8d63]/25 bg-[#071c12]"
+        >
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-16">
+            <div className="lg:col-span-6">
+              <h2 className="font-display text-2xl font-medium tracking-tight text-[#f3f5ef] sm:text-3xl">
+                Tentang Bang Dhona
+              </h2>
+              <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[#dce6de]">
+                Layanan pijat dan hipnoterapi yang dikerjakan santai, rapi, dan nggak
+                buru-buru. Cocok buat badan pegal habis kerja, kurang tidur, atau sekadar
+                butuh ruang tenang buat menata pikiran.
+              </p>
+
+              <div className="mt-6 space-y-4 border-t border-[#3a8d63]/22 pt-5 text-sm">
+                <div>
+                  <h3 className="font-display text-base text-[#f3f5ef]">
+                    Hipnosis Konvensional
+                  </h3>
+                  <p className="mt-1 text-[#b8cabe]">
+                    Membantu meredakan stres, cemas, overthinking, dan pola kebiasaan yang
+                    ingin dirapikan pelan-pelan.
+                  </p>
+                </div>
+                <div>
+                  <h3 className="font-display text-base text-[#f3f5ef]">
+                    Hipnosis Spiritual (Terapi Munajat Batin)
+                  </h3>
+                  <p className="mt-1 text-[#b8cabe]">
+                    Gabungan hipnoterapi, relaksasi, muhasabah, doa batin, dan sugesti
+                    positif. Kalau perlu, bisa ditambah ruqyah.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-5 lg:col-span-6">
+              {/* Foto sertifikat asli terapis */}
+              <div className="overflow-hidden rounded-xl border border-[#3a8d63]/30 bg-[#081e14]">
+                <div className="aspect-[16/7] w-full overflow-hidden bg-[#06170f]">
+                  <img
+                    src={IMAGES.sertifikat}
+                    alt="Sertifikat resmi terapis Bang Dhona"
+                    loading="lazy"
+                    className="h-full w-full object-cover object-center"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-[#dce6de]">
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <Award className="h-4 w-4 text-[#6ec495]" aria-hidden="true" />
+                    <span>Sertifikat &amp; Pelatihan Terapis</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[#d2b470] tabular-nums">
+                    <Star className="h-3.5 w-3.5 fill-[#d2b470]" aria-hidden="true" />
+                    <span>
+                      {BUSINESS_INFO.googleRating} ({BUSINESS_INFO.googleReviewCount}{' '}
+                      ulasan)
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              {/* Prinsip Pelayanan */}
+              <div className="rounded-xl border border-[#3a8d63]/30 bg-[#0d3020] p-6">
+                <p className="text-xs font-semibold tracking-[0.12em] text-[#d2b470] uppercase">
+                  Prinsip Pelayanan
+                </p>
+                <p className="font-display mt-2.5 text-xl leading-snug text-[#f3f5ef]">
+                  &ldquo;{BUSINESS_INFO.prinsip}&rdquo;
+                </p>
+                <p className="mt-2.5 text-sm leading-relaxed text-[#c7d7cc]">
+                  {BUSINESS_INFO.prinsipNote} Sebelum sesi dimulai, semua bisa dibicarakan
+                  terbuka lewat WhatsApp biar sama-sama nyaman.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ====================================================================
+            4. LOKASI & CATATAN
+            ==================================================================== */}
+        <section
+          id="lokasi"
+          className="reveal-section mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16"
+        >
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-12">
+            <div className="lg:col-span-7">
+              <h2 className="font-display text-2xl font-medium tracking-tight text-[#f3f5ef] sm:text-3xl">
+                Lokasi Praktik
+              </h2>
+              <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-[#dce6de]">
+                {BUSINESS_INFO.address}
+              </p>
+
+              <p className="mt-2.5 inline-flex items-center gap-1.5 text-sm text-[#b8cabe]">
+                <Clock className="h-4 w-4 text-[#6ec495]" aria-hidden="true" />
+                <span>Buka · {BUSINESS_INFO.openHours}</span>
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href={BUSINESS_INFO.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-lg bg-[#1e6f4a] px-5 text-sm font-medium text-[#f3f5ef] transition-colors hover:bg-[#248257] active:scale-[0.98]"
+                >
+                  <MapPin className="h-4 w-4" aria-hidden="true" />
+                  <span>Buka Google Maps</span>
+                </a>
+
+                <a
+                  href={directChatUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-lg border border-[#3a8d63]/45 bg-[#06170f]/75 px-4 text-sm font-medium text-[#f3f5ef] transition-colors hover:border-[#6ec495] hover:bg-[#081f14]"
+                >
+                  <MessageCircle className="h-4 w-4 text-[#6ec495]" aria-hidden="true" />
+                  <span className="tabular-nums">{BUSINESS_INFO.whatsappDisplay}</span>
+                </a>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-[#3a8d63]/30 bg-[#081e14] p-6 lg:col-span-5">
+              <h3 className="font-display text-lg text-[#f3f5ef]">Kontak Langsung</h3>
+              <dl className="mt-4 space-y-3 text-sm">
+                <div className="flex items-center justify-between gap-4 border-b border-[#3a8d63]/20 pb-3">
+                  <dt className="text-[#b8cabe]">WhatsApp</dt>
+                  <dd>
+                    <a
+                      href={directChatUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-medium text-[#6ec495] tabular-nums hover:text-[#f3f5ef]"
+                    >
+                      <span>{BUSINESS_INFO.whatsappDisplay}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4 border-b border-[#3a8d63]/20 pb-3">
+                  <dt className="text-[#b8cabe]">TikTok</dt>
+                  <dd>
+                    <a
+                      href={BUSINESS_INFO.tiktokUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[#f3f5ef] hover:text-[#6ec495]"
+                    >
+                      <span>{BUSINESS_INFO.tiktokHandle}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-[#b8cabe]">Layanan</dt>
+                  <dd className="text-right text-[#f3f5ef]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <HeartHandshake className="h-3.5 w-3.5 text-[#6ec495]" aria-hidden="true" />
+                      <span>Di tempat &amp; Homecare</span>
+                    </span>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </section>
+
+        {/* Catatan Layanan & Minyak */}
+        <section
+          id="catatan"
+          className="reveal-section mx-auto max-w-6xl px-4 pb-12 sm:px-6 lg:px-8"
+        >
+          <div className="grid grid-cols-1 gap-6 border-t border-[#3a8d63]/25 pt-10 md:grid-cols-2 md:gap-12">
+            <div>
+              <h3 className="font-display text-base font-medium text-[#f3f5ef]">
+                Catatan Layanan
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#b8cabe]">
+                {BUSINESS_INFO.catatanLayanan}
+              </p>
+            </div>
+            <div>
+              <h3 className="font-display text-base font-medium text-[#f3f5ef]">
+                Catatan Minyak Racikan
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#b8cabe]">
+                {BUSINESS_INFO.catatanMinyak}
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* Footer sederhana */}
+      <footer className="border-t border-[#3a8d63]/25 bg-[#06170f] pb-24">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-[#b8cabe] sm:flex-row sm:items-center sm:px-6 lg:px-8">
+          <p className="font-display text-sm text-[#f3f5ef]">Terapi Bang Dhona</p>
+          <div className="flex flex-wrap items-center gap-5">
+            <a
+              href={directChatUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#6ec495]"
+            >
+              WhatsApp
+            </a>
+            <a
+              href={BUSINESS_INFO.tiktokUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#6ec495]"
+            >
+              TikTok
+            </a>
+            <a
+              href={BUSINESS_INFO.mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#6ec495]"
+            >
+              Maps
+            </a>
+            <span>© {new Date().getFullYear()}</span>
+          </div>
+        </div>
+      </footer>
+
+      {/* ====================================================================
+          5. KERANJANG MELAYANG DI BAWAH + TOMBOL LANGSUNG CHAT WHATSAPP
+          ==================================================================== */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#3a8d63]/40 bg-[#06170f]/96 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2.5 px-4 sm:gap-4 sm:px-6 lg:px-8">
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            className="flex min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6ec495] sm:gap-3"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#113d29] text-[#6ec495]">
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 truncate text-xs font-medium text-[#f3f5ef] tabular-nums sm:text-sm">
+              Keranjang
+              <span className="mx-1.5 text-[#d2b470]" aria-hidden="true">
+                •
+              </span>
+              {cartSummary.totalQty} item
+              <span className="mx-1.5 text-[#d2b470]" aria-hidden="true">
+                •
+              </span>
+              {cartSummary.barTotalText}
+            </span>
+          </button>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <a
+              href={cart.length > 0 ? whatsappOrderUrl : directChatUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#3a8d63]/50 bg-[#0c2d1e] px-3 text-xs font-medium text-[#f3f5ef] transition-colors hover:bg-[#14442f] sm:px-3.5 sm:text-sm"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-[#6ec495]" aria-hidden="true" />
+              <span className="hidden sm:inline">Chat WA</span>
+              <span className="sm:hidden">WA</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="inline-flex min-h-[40px] items-center whitespace-nowrap rounded-lg bg-[#1e6f4a] px-4 text-xs font-medium text-[#f3f5ef] transition-colors hover:bg-[#248257] active:scale-[0.98] sm:px-5 sm:text-sm"
+            >
+              Buka
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ====================================================================
+          6. DRAWER KERANJANG & FORM ORDER WHATSAPP OTOMATIS
+          ==================================================================== */}
+      {isCartOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/75 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cart-drawer-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsCartOpen(false);
+          }}
+        >
+          <div className="flex h-full w-full max-w-md flex-col border-l border-[#3a8d63]/35 bg-[#081d13] shadow-2xl">
+            {/* Header drawer */}
+            <div className="flex items-center justify-between border-b border-[#3a8d63]/25 bg-[#06170f] px-5 py-4">
+              <div>
+                <h2
+                  id="cart-drawer-title"
+                  className="font-display text-xl font-medium text-[#f3f5ef]"
+                >
+                  Keranjang Pesanan
+                </h2>
+                <p className="text-xs text-[#b8cabe] tabular-nums">
+                  {cartSummary.totalQty} item dipilih
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCartOpen(false)}
+                aria-label="Tutup keranjang"
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#3a8d63]/35 text-[#dce6de] hover:border-[#6ec495] hover:bg-[#0d3020]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Isi keranjang + form */}
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              {cart.length === 0 ? (
+                <div className="py-10 text-center">
+                  <p className="font-display text-lg text-[#f3f5ef]">Keranjang masih kosong</p>
+                  <p className="mt-1.5 text-sm text-[#b8cabe]">
+                    Pilih layanan atau minyak dari katalog, atau langsung chat Bang Dhona
+                    lewat WhatsApp.
+                  </p>
+                  <div className="mt-6 flex flex-col gap-2.5">
+                    <a
+                      href={directChatUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#1e6f4a] px-5 text-sm font-medium text-[#f3f5ef] hover:bg-[#248257]"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      <span>Chat WhatsApp Langsung</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setIsCartOpen(false)}
+                      className="inline-flex min-h-[42px] items-center justify-center rounded-lg border border-[#3a8d63]/40 px-5 text-sm font-medium text-[#f3f5ef] hover:bg-[#0d3020]"
+                    >
+                      Lihat Katalog
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Daftar item */}
+                  <ul className="divide-y divide-[#3a8d63]/20">
+                    {cart.map((item) => (
+                      <li key={item.cartKey} className="py-3.5 first:pt-0">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-medium text-[#f3f5ef]">{item.name}</p>
+                            <p className="mt-0.5 text-xs text-[#b8cabe]">
+                              {item.variantLabel}
+                            </p>
+                            <p className="mt-1 text-xs font-medium text-[#dce6de] tabular-nums">
+                              {item.isOil && item.unitPrice
+                                ? formatRupiah(item.unitPrice * item.qty)
+                                : `${item.priceRangeText} · Disepakati via WA`}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => removeCartItem(item.cartKey)}
+                            aria-label={`Hapus ${item.name}`}
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded text-[#b8cabe] hover:bg-[#113d29] hover:text-[#f3f5ef]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        <div className="mt-2.5 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => updateCartQty(item.cartKey, -1)}
+                            aria-label={`Kurangi jumlah ${item.name}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-md border border-[#3a8d63]/45 bg-[#06170f] text-[#f3f5ef] hover:border-[#6ec495]"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="min-w-[2rem] text-center text-sm font-medium text-[#f3f5ef] tabular-nums">
+                            {item.qty}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateCartQty(item.cartKey, 1)}
+                            aria-label={`Tambah jumlah ${item.name}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-md border border-[#3a8d63]/45 bg-[#06170f] text-[#f3f5ef] hover:border-[#6ec495]"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* Ringkasan harga sesuai aturan */}
+                  <div className="mt-4 rounded-lg border border-[#3a8d63]/30 bg-[#0d3020] p-4 text-sm">
+                    {cartSummary.hasOil && cartSummary.hasService ? (
+                      <>
+                        <p className="font-medium text-[#f3f5ef] tabular-nums">
+                          Total minyak: {formatRupiah(cartSummary.oilTotal)} + layanan
+                          sesuai kesepakatan
+                        </p>
+                        <p className="mt-1 text-xs text-[#c7d7cc]">
+                          Harga minyak belum termasuk ongkir. Nominal layanan disepakati
+                          via WhatsApp.
+                        </p>
+                      </>
+                    ) : cartSummary.hasOil ? (
+                      <>
+                        <div className="flex items-center justify-between gap-4">
+                          <span className="text-[#c7d7cc]">Total minyak</span>
+                          <span className="font-semibold text-[#f3f5ef] tabular-nums">
+                            {formatRupiah(cartSummary.oilTotal)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-[#c7d7cc]">
+                          Belum termasuk ongkir.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-medium text-[#f3f5ef]">
+                          Nominal disepakati via WhatsApp
+                        </p>
+                        <p className="mt-1 text-xs text-[#c7d7cc]">
+                          Kisaran harga layanan bersifat panduan dan tidak dihitung ke
+                          total otomatis.
+                        </p>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Form singkat sebelum kirim WA */}
+                  <div className="mt-5 space-y-3.5 border-t border-[#3a8d63]/22 pt-5">
+                    <p className="text-xs font-semibold tracking-[0.1em] text-[#d2b470] uppercase">
+                      Data Pemesanan
+                    </p>
+
+                    <div>
+                      <label
+                        htmlFor="order-name"
+                        className="mb-1 block text-xs text-[#dce6de]"
+                      >
+                        Nama <span className="text-[#d2b470]">*</span>
+                      </label>
+                      <input
+                        id="order-name"
+                        type="text"
+                        value={customerName}
+                        onChange={(e) => {
+                          setCustomerName(e.target.value);
+                          if (formError) setFormError('');
+                        }}
+                        placeholder="Nama panggilan kamu"
+                        className="h-10 w-full rounded-md border border-[#3a8d63]/45 bg-[#06170f] px-3 text-sm text-[#f3f5ef] placeholder-[#b8cabe]/70 focus:border-[#6ec495] focus:outline-none"
+                      />
+                    </div>
+
+                    {cartSummary.hasService && (
+                      <div>
+                        <label
+                          htmlFor="order-datetime"
+                          className="mb-1 block text-xs text-[#dce6de]"
+                        >
+                          Tanggal &amp; jam (untuk layanan)
+                        </label>
+                        <input
+                          id="order-datetime"
+                          type="text"
+                          value={bookingDateTime}
+                          onChange={(e) => setBookingDateTime(e.target.value)}
+                          placeholder="Contoh: Sabtu sore jam 16.00"
+                          className="h-10 w-full rounded-md border border-[#3a8d63]/45 bg-[#06170f] px-3 text-sm text-[#f3f5ef] placeholder-[#b8cabe]/70 focus:border-[#6ec495] focus:outline-none"
+                        />
+                      </div>
+                    )}
+
+                    {(cartSummary.hasHomecare || cartSummary.hasOil) && (
+                      <div>
+                        <label
+                          htmlFor="order-address"
+                          className="mb-1 block text-xs text-[#dce6de]"
+                        >
+                          Alamat / lokasi{' '}
+                          <span className="text-[#d2b470]">*</span>
+                        </label>
+                        <textarea
+                          id="order-address"
+                          rows={2}
+                          value={customerAddress}
+                          onChange={(e) => {
+                            setCustomerAddress(e.target.value);
+                            if (formError) setFormError('');
+                          }}
+                          placeholder="Alamat homecare atau pengiriman minyak"
+                          className="w-full rounded-md border border-[#3a8d63]/45 bg-[#06170f] px-3 py-2 text-sm text-[#f3f5ef] placeholder-[#b8cabe]/70 focus:border-[#6ec495] focus:outline-none"
+                        />
+                      </div>
+                    )}
+
+                    <div>
+                      <label
+                        htmlFor="order-note"
+                        className="mb-1 block text-xs text-[#dce6de]"
+                      >
+                        Catatan tambahan (opsional)
+                      </label>
+                      <input
+                        id="order-note"
+                        type="text"
+                        value={customerNote}
+                        onChange={(e) => setCustomerNote(e.target.value)}
+                        placeholder="Contoh: keluhan bahu kanan / mau tambah ruqyah"
+                        className="h-10 w-full rounded-md border border-[#3a8d63]/45 bg-[#06170f] px-3 text-sm text-[#f3f5ef] placeholder-[#b8cabe]/70 focus:border-[#6ec495] focus:outline-none"
+                      />
+                    </div>
+
+                    {formError && (
+                      <p role="alert" className="text-xs font-medium text-[#e8cf91]">
+                        {formError}
+                      </p>
+                    )}
+
+                    {/* Pratinjau singkat pesan WA */}
+                    <div className="rounded-md border border-[#3a8d63]/28 bg-[#06170f]/85 p-3">
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-medium text-[#b8cabe]">
+                          Pratinjau chat WhatsApp
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleCopyMessage}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#6ec495] hover:text-[#f3f5ef]"
+                        >
+                          {copiedMessage ? (
+                            <>
+                              <Check className="h-3 w-3" aria-hidden="true" />
+                              <span>Disalin</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" aria-hidden="true" />
+                              <span>Salin</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <pre className="whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-[#dce6de]/90">
+                        {whatsappMessageText}
+                      </pre>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Footer drawer */}
+            {cart.length > 0 && (
+              <div className="border-t border-[#3a8d63]/30 bg-[#06170f] p-5">
+                <a
+                  href={whatsappOrderUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleOrderLinkClick}
+                  className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-[#1e6f4a] px-5 text-sm font-medium text-[#f3f5ef] transition-colors hover:bg-[#248257] active:scale-[0.98]"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <span>Pesan via WhatsApp</span>
+                </a>
+                <p className="mt-2 text-center text-[11px] text-[#b8cabe]">
+                  Langsung terbuka di WhatsApp {BUSINESS_INFO.whatsappDisplay}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

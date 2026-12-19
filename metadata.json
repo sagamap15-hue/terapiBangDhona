@@ -1,0 +1,6 @@
+{
+  "name": "Terapi Bang Dhona",
+  "description": "Layanan pijat terapi, pijat tradisional, hipnoterapi, dan minyak racikan di Jagakarsa, Jakarta Selatan. Tersedia di tempat dan homecare.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
