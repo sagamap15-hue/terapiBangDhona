@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Award,
   Check,
+  ChevronDown,
   Clock,
   Compass,
   Copy,
@@ -31,7 +32,7 @@ const BUSINESS_INFO = {
   whatsappNumber: '6287786276777',
   whatsappDisplay: '0877-8627-6777',
   tiktokHandle: '@terapi_bangdhona',
-  tiktokUrl: 'https://www.tiktok.com/@terapi_bangdhona',
+  tiktokUrl: 'https://www.tiktok.com/@terapi_bangdhona?_r=1&_t=ZS-9CIcY0Vz0tw',
   googleRating: '5,0',
   googleReviewCount: 11,
   openHours: 'Tutup pukul 22.00',
@@ -42,7 +43,7 @@ const BUSINESS_INFO = {
   prinsip: 'Fleksibel sesuai kemampuan, saling menghargai dalam pelayanan.',
   prinsipNote: 'Nominal yang tertera adalah panduan, bukan tarif mutlak.',
   catatanLayanan:
-    'Terapi pendamping untuk kenyamanan tubuh dan ketenangan pikiran, bukan pengganti pemeriksaan atau pengobatan medis.',
+    'Layanan terapi merupakan pendamping untuk membantu mengelola keluhan dan meningkatkan kenyamanan, bukan pengganti pemeriksaan maupun pengobatan medis. Setiap tindakan disesuaikan dengan kondisi dan keamanan klien.',
   catatanMinyak:
     'Hanya untuk pemakaian luar. Hindari area mata dan luka terbuka. Hentikan pemakaian jika terjadi iritasi. Ini minyak pijat, bukan obat.',
 };
@@ -98,10 +99,18 @@ interface PackageOption {
   priceText: string;
 }
 
+interface TechniqueDetail {
+  name: string;
+  desc: string;
+}
+
 interface ApproachOption {
   value: string;
   label: string;
   summary: string;
+  description: string;
+  points?: string[];
+  extra?: string;
 }
 
 interface CatalogItem {
@@ -110,6 +119,10 @@ interface CatalogItem {
   categoryLabel: string;
   name: string;
   description: string;
+  fullIntro?: string;
+  techniques?: TechniqueDetail[];
+  complaints?: string;
+  suitableFor?: string[];
   image?: string;
   visualKey?: ServiceVisualKey;
   visualLabel?: string;
@@ -127,10 +140,33 @@ const CATALOG_ITEMS: CatalogItem[] = [
     category: 'pijat',
     categoryLabel: 'Pijat',
     name: 'Pijat Terapi',
-    description: 'Akupresur, refleksi, stretching, kretek — fokus keluhan utama.',
+    description:
+      'Perpaduan Akupresur, Refleksi, Stretching & Kretek untuk membantu mengurangi ketegangan otot, nyeri, dan keluhan utama tubuh.',
+    fullIntro:
+      'Perpaduan empat teknik untuk membantu mengurangi ketegangan otot, rasa nyeri pada otot, dan keluhan sakit pada tubuh. Terapi difokuskan pada keluhan utama.',
+    techniques: [
+      {
+        name: 'Akupresur',
+        desc: 'Tekanan pada titik-titik meridian pada tubuh.',
+      },
+      {
+        name: 'Refleksi',
+        desc: 'Tekanan pada titik-titik tertentu di sekitar kaki dan tangan.',
+      },
+      {
+        name: 'Stretching',
+        desc: 'Peregangan otot dan anggota tubuh secara terkontrol.',
+      },
+      {
+        name: 'Kretek',
+        desc: 'Manipulasi sendi tertentu secara selektif sesuai kondisi dan indikasi.',
+      },
+    ],
+    complaints:
+      'Sakit Pinggang, Sakit Lutut, Saraf Kejepit, Nyeri dari Pinggang sampai kaki, Kaki Kesemutan, Kaki Terkilir, Sakit Punggung dan Belikat, Sakit Pundak, Frozen Shoulder, Tangan Kesemutan, Tangan Terkilir, Asam Lambung, Sakit Perut, Migren, Vertigo, Insomnia, Keluhan Mata, Sinusitis, Telinga Berdengung, Dada Sesak, Vitalitas Pria dan Wanita, Nyeri Haid, Menstruasi Tidak Lancar, Kesuburan Wanita, Ejakulasi Dini, Darah Tinggi, Darah Rendah, Asam Urat, Kolesterol, Diabetes, Jantung, Turun Bero, Pasca Stroke, dll.',
     image: IMAGES.pijatTerapi,
     visualKey: 'terapi',
-    visualLabel: 'Akupresur · Refleksi · Kretek',
+    visualLabel: 'Akupresur · Refleksi · Stretching · Kretek',
     isOil: false,
     packages: [
       { label: 'Di tempat', priceText: 'Rp50.000–150.000' },
@@ -142,7 +178,17 @@ const CATALOG_ITEMS: CatalogItem[] = [
     category: 'pijat',
     categoryLabel: 'Pijat',
     name: 'Pijat Tradisional',
-    description: 'Full body untuk badan capek, pegal, dan otot kaku.',
+    description:
+      'Pijatan dan urutan menyeluruh seluruh tubuh untuk membantu badan lebih rileks, mengurangi pegal, otot kaku, dan lelah.',
+    fullIntro:
+      'Pijatan dan urutan menyeluruh ke seluruh tubuh untuk membantu tubuh lebih rileks, mengurangi ketegangan, dan memberikan kenyamanan setelah beraktivitas.',
+    suitableFor: [
+      'Badan capek dan pegal-pegal.',
+      'Tubuh lelah setelah bekerja.',
+      'Otot terasa tegang dan kaku.',
+      'Kelelahan setelah perjalanan jauh.',
+      'Membutuhkan relaksasi dan istirahat tubuh.',
+    ],
     image: IMAGES.pijatTradisional,
     visualKey: 'tradisional',
     visualLabel: 'Full Body Relaksasi',
@@ -157,7 +203,28 @@ const CATALOG_ITEMS: CatalogItem[] = [
     category: 'pijat',
     categoryLabel: 'Pijat',
     name: 'Pijat Terapi + Tradisional',
-    description: 'Full body menyeluruh ditambah penanganan titik keluhan.',
+    description:
+      'Gabungan pijat tradisional full body ditambah 4 teknik pijat terapi yang difokuskan pada titik keluhan utama.',
+    fullIntro:
+      'Paket lengkap yang memadukan pijatan dan urutan menyeluruh seluruh tubuh (Pijat Tradisional) dengan fokus penanganan keluhan utama menggunakan 4 teknik Pijat Terapi (Akupresur, Refleksi, Stretching & Kretek).',
+    techniques: [
+      {
+        name: 'Urutan Tradisional Full Body',
+        desc: 'Membantu badan lebih rileks, mengurangi pegal dan otot kaku menyeluruh.',
+      },
+      {
+        name: 'Akupresur & Refleksi',
+        desc: 'Tekanan titik meridian tubuh serta titik refleksi kaki dan tangan.',
+      },
+      {
+        name: 'Stretching & Kretek',
+        desc: 'Peregangan terkontrol dan manipulasi sendi selektif sesuai kondisi dan indikasi.',
+      },
+    ],
+    suitableFor: [
+      'Badan capek sekaligus ada keluhan nyeri tertentu (pinggang, bahu, lutut, dll.).',
+      'Ingin relaksasi menyeluruh tanpa mengabaikan titik keluhan utama.',
+    ],
     image: IMAGES.pijatKombinasi,
     visualKey: 'kombinasi',
     visualLabel: 'Full Body + Fokus Keluhan',
@@ -172,7 +239,10 @@ const CATALOG_ITEMS: CatalogItem[] = [
     category: 'hipnoterapi',
     categoryLabel: 'Hipnoterapi',
     name: 'Hipnoterapi Personal',
-    description: 'Sesi pendampingan tenang, pilihan konvensional atau spiritual.',
+    description:
+      'Pendekatan Konvensional (stres, cemas, overthinking) atau Spiritual Munajat Batin (muhasabah, doa batin, opsional ruqyah).',
+    fullIntro:
+      'Sesi pendampingan psikis dan spiritual yang dilakukan dengan tenang, sesuai kebutuhan klien untuk membantu menata pikiran, emosi, serta ketenangan batin.',
     image: IMAGES.hipnoterapi,
     visualKey: 'hipnoterapi',
     visualLabel: 'Konvensional · Munajat Batin',
@@ -182,12 +252,27 @@ const CATALOG_ITEMS: CatalogItem[] = [
         value: 'Hipnosis Konvensional',
         label: 'Hipnosis Konvensional',
         summary: 'Untuk stres, cemas, overthinking, dan pola kebiasaan.',
+        description:
+          'Pendekatan untuk membantu mengenali, memahami, dan mengelola pikiran, emosi, serta kebiasaan.',
+        points: [
+          'Stres dan tekanan pikiran.',
+          'Kecemasan dan kekhawatiran berlebihan.',
+          'Overthinking atau terlalu banyak berpikir.',
+          'Ketakutan berlebihan.',
+          'Pengalaman masa lalu yang masih membebani.',
+          'Masalah motivasi dan kebiasaan tertentu.',
+          'Dll.',
+        ],
       },
       {
         value: 'Hipnosis Spiritual',
-        label: 'Hipnosis Spiritual (Munajat Batin)',
+        label: 'Hipnosis Spiritual (Terapi Munajat Batin)',
         summary:
-          'Relaksasi, muhasabah, doa batin, sugesti positif. Opsional tambah ruqyah.',
+          'Relaksasi, muhasabah, doa batin, sugesti positif. Opsional ruqyah.',
+        description:
+          'Pendekatan khas Terapi Munajat Batin yang memadukan hipnoterapi, relaksasi, muhasabah, berdoa secara batin, sugesti positif, dan penyerahan diri kepada Allah SWT.',
+        extra:
+          'Mengajak seseorang untuk mengenali diri, memahami perasaan, menerima perjalanan hidup, berdamai dengan masa lalu, menumbuhkan rasa syukur, serta membangun ketenangan batin. Adakalanya jika memang dibutuhkan dilakukan Terapi Ruqyah.',
       },
     ],
     packages: [
@@ -389,6 +474,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [cart, setCart] = useState<CartItem[]>(loadInitialCart);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [detailItem, setDetailItem] = useState<CatalogItem | null>(null);
+  const [openGuideId, setOpenGuideId] = useState<string>('pijat-terapi');
   const [addedFeedback, setAddedFeedback] = useState<Record<string, boolean>>({});
   const [copiedMessage, setCopiedMessage] = useState(false);
 
@@ -417,12 +504,16 @@ export default function App() {
     }
   }, [cart]);
 
-  // Tutup drawer dengan Escape + kunci scroll body saat terbuka
+  // Tutup drawer / modal detail dengan Escape + kunci scroll body saat terbuka
   useEffect(() => {
+    const anyModalOpen = isCartOpen || Boolean(detailItem);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsCartOpen(false);
+      if (e.key === 'Escape') {
+        setIsCartOpen(false);
+        setDetailItem(null);
+      }
     };
-    if (isCartOpen) {
+    if (anyModalOpen) {
       document.body.style.overflow = 'hidden';
       window.addEventListener('keydown', onKeyDown);
     } else {
@@ -432,7 +523,7 @@ export default function App() {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isCartOpen]);
+  }, [isCartOpen, detailItem]);
 
   // Scroll fade-up animation
   const pageRef = useRef<HTMLDivElement | null>(null);
@@ -952,9 +1043,20 @@ export default function App() {
                       {item.name}
                     </h3>
 
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#b8cabe] sm:text-[13px]">
+                    <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-[#b8cabe] sm:text-[13px]">
                       {item.description}
                     </p>
+
+                    {!item.isOil && (
+                      <button
+                        type="button"
+                        onClick={() => setDetailItem(item)}
+                        className="mt-2 inline-flex w-fit items-center gap-1 text-[11px] font-medium text-[#6ec495] underline-offset-4 transition-colors hover:text-[#f3f5ef] hover:underline sm:text-xs"
+                      >
+                        <span>Lihat detail lengkap</span>
+                        <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    )}
 
                     {/* Dropdown Pilihan Paket */}
                     <div className="mt-3 space-y-2 sm:mt-4">
@@ -1107,6 +1209,152 @@ export default function App() {
                     <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:gap-6">
                       {serviceItems.map((item) => renderCard(item))}
                     </div>
+
+                    {/* Rincian Lengkap Layanan (Accordion rapi, tidak bikin kartu penuh) */}
+                    <div className="mt-10 border-t border-[#3a8d63]/25 pt-8">
+                      <p className="text-xs font-semibold tracking-[0.12em] text-[#d2b470] uppercase">
+                        Penjelasan Lengkap
+                      </p>
+                      <h4 className="font-display mt-1 text-lg font-medium text-[#f3f5ef] sm:text-xl">
+                        Teknik, Contoh Keluhan &amp; Pendekatan Terapi
+                      </h4>
+
+                      <div className="mt-4 divide-y divide-[#3a8d63]/25 border-y border-[#3a8d63]/25">
+                        {CATALOG_ITEMS.filter((s) => !s.isOil && s.id !== 'pijat-kombinasi').map(
+                          (service) => {
+                            const isOpen = openGuideId === service.id;
+                            return (
+                              <div key={service.id}>
+                                <button
+                                  type="button"
+                                  aria-expanded={isOpen}
+                                  onClick={() =>
+                                    setOpenGuideId(isOpen ? '' : service.id)
+                                  }
+                                  className="flex min-h-[54px] w-full items-center justify-between gap-4 py-3.5 text-left transition-colors hover:text-[#6ec495]"
+                                >
+                                  <div>
+                                    <span className="font-display text-base font-medium text-[#f3f5ef] sm:text-lg">
+                                      {service.name === 'Hipnoterapi Personal'
+                                        ? '3. Hipnoterapi (Konvensional & Spiritual)'
+                                        : service.id === 'pijat-terapi'
+                                        ? '1. Pijat Terapi — Akupresur, Refleksi, Stretching & Kretek'
+                                        : '2. Pijat Tradisional (Full Body)'}
+                                    </span>
+                                  </div>
+                                  <ChevronDown
+                                    className={`h-4 w-4 shrink-0 text-[#6ec495] transition-transform duration-200 ${
+                                      isOpen ? 'rotate-180' : ''
+                                    }`}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+
+                                {isOpen && (
+                                  <div className="space-y-5 pb-6 text-sm leading-relaxed text-[#dce6de]">
+                                    {service.fullIntro && (
+                                      <p className="max-w-3xl">{service.fullIntro}</p>
+                                    )}
+
+                                    {service.techniques && (
+                                      <div>
+                                        <p className="mb-2 text-xs font-semibold tracking-[0.1em] text-[#d2b470] uppercase">
+                                          Teknik yang Digunakan
+                                        </p>
+                                        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                          {service.techniques.map((tech) => (
+                                            <li
+                                              key={tech.name}
+                                              className="rounded-lg border border-[#3a8d63]/25 bg-[#081e14] p-3"
+                                            >
+                                              <span className="font-medium text-[#f3f5ef]">
+                                                {tech.name}:
+                                              </span>{' '}
+                                              <span className="text-[#b8cabe]">
+                                                {tech.desc}
+                                              </span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    )}
+
+                                    {service.complaints && (
+                                      <div>
+                                        <p className="mb-1.5 text-xs font-semibold tracking-[0.1em] text-[#d2b470] uppercase">
+                                          Contoh Keluhan
+                                        </p>
+                                        <p className="max-w-4xl text-[13px] leading-relaxed text-[#c7d7cc]">
+                                          {service.complaints}
+                                        </p>
+                                      </div>
+                                    )}
+
+                                    {service.suitableFor && (
+                                      <div>
+                                        <p className="mb-2 text-xs font-semibold tracking-[0.1em] text-[#d2b470] uppercase">
+                                          Cocok Untuk
+                                        </p>
+                                        <ul className="grid grid-cols-1 gap-1.5 text-[13px] text-[#c7d7cc] sm:grid-cols-2">
+                                          {service.suitableFor.map((point) => (
+                                            <li key={point} className="flex items-start gap-2">
+                                              <span
+                                                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#6ec495]"
+                                                aria-hidden="true"
+                                              />
+                                              <span>{point}</span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    )}
+
+                                    {service.approaches && (
+                                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                        {service.approaches.map((opt) => (
+                                          <div
+                                            key={opt.value}
+                                            className="rounded-lg border border-[#3a8d63]/28 bg-[#081e14] p-4"
+                                          >
+                                            <h5 className="font-display text-base font-medium text-[#f3f5ef]">
+                                              {opt.label}
+                                            </h5>
+                                            <p className="mt-1.5 text-[13px] text-[#dce6de]">
+                                              {opt.description}
+                                            </p>
+                                            {opt.points && (
+                                              <ul className="mt-2.5 space-y-1 text-[13px] text-[#b8cabe]">
+                                                {opt.points.map((pt) => (
+                                                  <li
+                                                    key={pt}
+                                                    className="flex items-start gap-2"
+                                                  >
+                                                    <span
+                                                      className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#6ec495]"
+                                                      aria-hidden="true"
+                                                    />
+                                                    <span>{pt}</span>
+                                                  </li>
+                                                ))}
+                                              </ul>
+                                            )}
+                                            {opt.extra && (
+                                              <p className="mt-2.5 text-[13px] text-[#b8cabe]">
+                                                {opt.extra}
+                                              </p>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          }
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -1164,9 +1412,9 @@ export default function App() {
                 Tentang Bang Dhona
               </h2>
               <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-[#dce6de]">
-                Layanan pijat dan hipnoterapi yang dikerjakan santai, rapi, dan nggak
-                buru-buru. Cocok buat badan pegal habis kerja, kurang tidur, atau sekadar
-                butuh ruang tenang buat menata pikiran.
+                Terapi Bang Dhona menyediakan layanan Pijat Terapi, Pijat Tradisional, dan
+                Hipnoterapi dengan pendekatan sesuai kebutuhan klien secara fisik, psikis,
+                maupun spiritual. Dikerjakan santai, rapi, dan disesuaikan kondisi.
               </p>
 
               <div className="mt-6 space-y-4 border-t border-[#3a8d63]/22 pt-5 text-sm">
@@ -1731,6 +1979,178 @@ export default function App() {
                 </p>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          7. MODAL DETAIL LAYANAN (Deskripsi lengkap, keluhan, teknik & booking)
+          ==================================================================== */}
+      {detailItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="detail-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDetailItem(null);
+          }}
+        >
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-[#3a8d63]/40 bg-[#081d13] shadow-2xl sm:rounded-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-[#3a8d63]/25 bg-[#06170f] px-5 py-4">
+              <div>
+                <p className="text-xs font-medium tracking-[0.12em] text-[#d2b470] uppercase">
+                  {detailItem.categoryLabel}
+                </p>
+                <h2
+                  id="detail-modal-title"
+                  className="font-display mt-0.5 text-xl font-medium text-[#f3f5ef] sm:text-2xl"
+                >
+                  {detailItem.name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailItem(null)}
+                aria-label="Tutup detail layanan"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#3a8d63]/35 text-[#dce6de] hover:border-[#6ec495] hover:bg-[#0d3020]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-[#dce6de]">
+              <p>{detailItem.fullIntro ?? detailItem.description}</p>
+
+              {detailItem.techniques && (
+                <div>
+                  <h3 className="text-xs font-semibold tracking-[0.1em] text-[#d2b470] uppercase">
+                    Teknik yang Digunakan
+                  </h3>
+                  <ul className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {detailItem.techniques.map((tech) => (
+                      <li
+                        key={tech.name}
+                        className="rounded-lg border border-[#3a8d63]/25 bg-[#0b261a] p-3"
+                      >
+                        <span className="font-medium text-[#f3f5ef]">{tech.name}:</span>{' '}
+                        <span className="text-[#c7d7cc]">{tech.desc}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {detailItem.complaints && (
+                <div>
+                  <h3 className="text-xs font-semibold tracking-[0.1em] text-[#d2b470] uppercase">
+                    Contoh Keluhan
+                  </h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-[#c7d7cc]">
+                    {detailItem.complaints}
+                  </p>
+                </div>
+              )}
+
+              {detailItem.suitableFor && (
+                <div>
+                  <h3 className="text-xs font-semibold tracking-[0.1em] text-[#d2b470] uppercase">
+                    Cocok Untuk
+                  </h3>
+                  <ul className="mt-2 space-y-1.5 text-[13px] text-[#c7d7cc]">
+                    {detailItem.suitableFor.map((point) => (
+                      <li key={point} className="flex items-start gap-2">
+                        <span
+                          className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#6ec495]"
+                          aria-hidden="true"
+                        />
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {detailItem.approaches && (
+                <div className="space-y-3">
+                  {detailItem.approaches.map((opt) => (
+                    <div
+                      key={opt.value}
+                      className="rounded-lg border border-[#3a8d63]/30 bg-[#0b261a] p-4"
+                    >
+                      <h3 className="font-display text-base font-medium text-[#f3f5ef]">
+                        {opt.label}
+                      </h3>
+                      <p className="mt-1 text-[13px] text-[#dce6de]">{opt.description}</p>
+                      {opt.points && (
+                        <ul className="mt-2 space-y-1 text-[13px] text-[#b8cabe]">
+                          {opt.points.map((pt) => (
+                            <li key={pt} className="flex items-start gap-2">
+                              <span
+                                className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#6ec495]"
+                                aria-hidden="true"
+                              />
+                              <span>{pt}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {opt.extra && (
+                        <p className="mt-2 text-[13px] text-[#b8cabe]">{opt.extra}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {detailItem.packages && (
+                <div className="rounded-lg border border-[#3a8d63]/30 bg-[#0d3020] p-4">
+                  <p className="text-xs font-semibold tracking-[0.1em] text-[#d2b470] uppercase">
+                    Kisaran Biaya (Panduan)
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1.5 text-sm text-[#f3f5ef] tabular-nums">
+                    {detailItem.packages.map((pkg) => (
+                      <span key={pkg.label}>
+                        {pkg.label}: <strong>{pkg.priceText}</strong>
+                      </span>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-xs text-[#c7d7cc]">
+                    Nominal disepakati via WhatsApp sesuai kemampuan dan kondisi.
+                  </p>
+                </div>
+              )}
+
+              <p className="text-xs leading-relaxed text-[#b8cabe]">
+                Catatan: {BUSINESS_INFO.catatanLayanan}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2.5 border-t border-[#3a8d63]/30 bg-[#06170f] p-4 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddToCart(detailItem);
+                  setDetailItem(null);
+                  setIsCartOpen(true);
+                }}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg bg-[#1e6f4a] px-4 text-sm font-medium text-[#f3f5ef] transition-colors hover:bg-[#248257]"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Tambah ke Keranjang</span>
+              </button>
+              <a
+                href={buildWhatsAppUrl(
+                  `Halo Bang Dhona, saya mau tanya/konsultasi soal ${detailItem.name}.`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#3a8d63]/50 bg-[#0c2d1e] px-4 text-sm font-medium text-[#f3f5ef] transition-colors hover:bg-[#14442f]"
+              >
+                <MessageCircle className="h-4 w-4 text-[#6ec495]" aria-hidden="true" />
+                <span>Konsultasi via WA</span>
+              </a>
+            </div>
           </div>
         </div>
       )}
