@@ -277,7 +277,7 @@ const CATALOG_ITEMS: CatalogItem[] = [
     ],
     packages: [
       { label: 'Di tempat', priceText: 'Rp50.000–150.000' },
-      { label: 'Homecare', priceText: 'Rp100.000–200.000' },
+      { label: 'Homecare', priceText: 'Rp150.000–300.000' },
     ],
   },
   {
@@ -1109,7 +1109,7 @@ export default function App() {
                           >
                             {item.packages.map((pkg) => (
                               <option key={pkg.label} value={pkg.label}>
-                                {pkg.label}
+                                {pkg.label} — {pkg.priceText}
                               </option>
                             ))}
                           </select>
@@ -1131,12 +1131,38 @@ export default function App() {
                     {/* Harga & Tombol Tambah sejajar */}
                     <div className="mt-auto pt-3.5 sm:pt-4">
                       <div className="border-t border-[#3a8d63]/22 pt-3">
-                        <div className="tabular-nums text-[13px] font-semibold text-[#f3f5ef] sm:text-[15px]">
-                          {priceDisplay}
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-[#b8cabe]">
-                          {item.isOil ? item.note : 'Nominal disepakati via WA'}
-                        </p>
+                        {item.isOil ? (
+                          <>
+                            <div className="tabular-nums text-[13px] font-semibold text-[#f3f5ef] sm:text-[15px]">
+                              {priceDisplay}
+                            </div>
+                            <p className="mt-0.5 text-[11px] text-[#b8cabe]">{item.note}</p>
+                          </>
+                        ) : (
+                          <>
+                            <div className="space-y-1 text-[11px] tabular-nums sm:text-[13px]">
+                              {item.packages?.map((pkg) => {
+                                const isSelected = pkg.label === selectedLoc;
+                                return (
+                                  <div
+                                    key={pkg.label}
+                                    className={`flex items-center justify-between gap-2 ${
+                                      isSelected
+                                        ? 'font-semibold text-[#f3f5ef]'
+                                        : 'text-[#b8cabe]'
+                                    }`}
+                                  >
+                                    <span>{pkg.label}</span>
+                                    <span>{pkg.priceText}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            <p className="mt-1.5 text-[11px] text-[#b8cabe]">
+                              Nominal disepakati via WA
+                            </p>
+                          </>
+                        )}
                       </div>
 
                       <button
