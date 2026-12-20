@@ -46,6 +46,27 @@
         }
       },
       "required": ["name", "service", "rating", "comment", "authorId", "createdAt"]
+    },
+    "SiteStats": {
+      "title": "SiteStats",
+      "description": "Public aggregate counters for unique website visits and WhatsApp button clicks. Contains no PII.",
+      "type": "object",
+      "properties": {
+        "visits": {
+          "type": "integer",
+          "description": "Total unique browser visits counted since activation."
+        },
+        "waClicks": {
+          "type": "integer",
+          "description": "Total clicks on WhatsApp booking/chat links since activation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest counter increment."
+        }
+      },
+      "required": ["visits", "waClicks", "updatedAt"]
     }
   },
   "firestore": {
@@ -54,6 +75,12 @@
         "$ref": "#/entities/Review"
       },
       "description": "Publicly readable customer reviews written by verified Google-authenticated users. Authors and admin may delete reviews."
+    },
+    "/stats/site": {
+      "schema": {
+        "$ref": "#/entities/SiteStats"
+      },
+      "description": "Single aggregate counter document storing total unique browser visits and WhatsApp link clicks."
     }
   }
 }

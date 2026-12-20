@@ -56,6 +56,33 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
+    function isValidSiteStatsCreate(data) {
+      return data.keys().hasAll(['visits', 'waClicks', 'updatedAt'])
+        && data.keys().hasOnly(['visits', 'waClicks', 'updatedAt'])
+        && data.visits is int
+        && data.waClicks is int
+        && ((data.visits == 1 && data.waClicks == 0)
+          || (data.visits == 0 && data.waClicks == 1))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSiteStatsUpdate(nextData, prevData) {
+      return nextData.keys().hasAll(['visits', 'waClicks', 'updatedAt'])
+        && nextData.keys().hasOnly(['visits', 'waClicks', 'updatedAt'])
+        && nextData.visits is int
+        && nextData.waClicks is int
+        && nextData.updatedAt == request.time
+        && (
+          (nextData.diff(prevData).affectedKeys().hasOnly(['visits', 'updatedAt'])
+            && nextData.visits == prevData.visits + 1
+            && nextData.waClicks == prevData.waClicks)
+          ||
+          (nextData.diff(prevData).affectedKeys().hasOnly(['waClicks', 'updatedAt'])
+            && nextData.waClicks == prevData.waClicks + 1
+            && nextData.visits == prevData.visits)
+        );
+    }
+
     // Global default-deny safety net
     match /{document=**} {
       allow read, write: if false;
@@ -78,6 +105,21 @@ service cloud.firestore {
       allow delete: if isVerifiedUser()
         && isValidId(reviewId)
         && (resource.data.authorId == request.auth.uid || isAdmin());
+    }
+
+    match /stats/site {
+      // Public aggregate counters only (no PII)
+      allow get: if true;
+      allow list: if false;
+
+      // Allow initializing only at (1, 0) or (0, 1) with server timestamp
+      allow create: if isValidSiteStatsCreate(request.resource.data);
+
+      // Allow only atomic +1 increment on either visits or waClicks
+      allow update: if isValidSiteStatsUpdate(request.resource.data, resource.data);
+
+      // Only verified admin can delete/reset stats
+      allow delete: if isAdmin();
     }
   }
 }

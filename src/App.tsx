@@ -21,6 +21,7 @@ import {
   ShoppingBag,
   Star,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
@@ -29,11 +30,15 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
+  increment,
   limit,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
+  updateDoc,
   type Timestamp,
 } from 'firebase/firestore';
 import {
@@ -383,6 +388,7 @@ interface ReviewItem {
 }
 
 const STORAGE_KEY = 'terapi-bang-dhona-cart-v1';
+const VISITED_STORAGE_KEY = 'terapi-bang-dhona-visited-v1';
 
 const RATING_LABELS: Record<number, string> = {
   1: 'Sangat kurang',
@@ -576,6 +582,12 @@ export default function App() {
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
 
+  // Statistik pengunjung & klik WhatsApp (Firebase Firestore /stats/site)
+  const [siteStats, setSiteStats] = useState<{ visits: number; waClicks: number } | null>(
+    null
+  );
+  const statsTrackedRef = useRef(false);
+
   // Simpan keranjang ke localStorage
   useEffect(() => {
     try {
@@ -634,6 +646,118 @@ export default function App() {
       }
     );
     return unsubscribe;
+  }, []);
+
+  // Hitung pengunjung unik (sekali per browser) dan tampilkan statistik dari Firestore
+  useEffect(() => {
+    if (statsTrackedRef.current) return;
+    statsTrackedRef.current = true;
+
+    const statsRef = doc(db, 'stats', 'site');
+    const loadAndTrackVisit = async () => {
+      try {
+        const snap = await getDoc(statsRef);
+        const currentVisits =
+          snap.exists() && typeof snap.data().visits === 'number'
+            ? snap.data().visits
+            : 0;
+        const currentWaClicks =
+          snap.exists() && typeof snap.data().waClicks === 'number'
+            ? snap.data().waClicks
+            : 0;
+
+        let alreadyVisited = false;
+        try {
+          alreadyVisited = window.localStorage.getItem(VISITED_STORAGE_KEY) === '1';
+        } catch {
+          alreadyVisited = true;
+        }
+
+        if (!alreadyVisited) {
+          try {
+            window.localStorage.setItem(VISITED_STORAGE_KEY, '1');
+          } catch {
+            // Abaikan jika localStorage diblokir
+          }
+          if (!snap.exists()) {
+            try {
+              await setDoc(statsRef, {
+                visits: 1,
+                waClicks: 0,
+                updatedAt: serverTimestamp(),
+              });
+              setSiteStats({ visits: 1, waClicks: 0 });
+            } catch {
+              await updateDoc(statsRef, {
+                visits: increment(1),
+                updatedAt: serverTimestamp(),
+              });
+              const updated = await getDoc(statsRef);
+              if (updated.exists()) {
+                setSiteStats({
+                  visits:
+                    typeof updated.data().visits === 'number'
+                      ? updated.data().visits
+                      : 1,
+                  waClicks:
+                    typeof updated.data().waClicks === 'number'
+                      ? updated.data().waClicks
+                      : 0,
+                });
+              }
+            }
+          } else {
+            await updateDoc(statsRef, {
+              visits: increment(1),
+              updatedAt: serverTimestamp(),
+            });
+            setSiteStats({ visits: currentVisits + 1, waClicks: currentWaClicks });
+          }
+        } else if (snap.exists()) {
+          setSiteStats({ visits: currentVisits, waClicks: currentWaClicks });
+        }
+      } catch {
+        // Jangan ganggu tampilan halaman jika statistik gagal dimuat/disimpan
+      }
+    };
+
+    void loadAndTrackVisit();
+  }, []);
+
+  // Lacak klik pada semua tautan WhatsApp (wa.me/)
+  useEffect(() => {
+    const onDocumentClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest('a[href*="wa.me/"]');
+      if (!anchor) return;
+
+      setSiteStats((prev) =>
+        prev ? { visits: prev.visits, waClicks: prev.waClicks + 1 } : prev
+      );
+
+      const statsRef = doc(db, 'stats', 'site');
+      void (async () => {
+        try {
+          await updateDoc(statsRef, {
+            waClicks: increment(1),
+            updatedAt: serverTimestamp(),
+          });
+        } catch {
+          try {
+            await setDoc(statsRef, {
+              visits: 0,
+              waClicks: 1,
+              updatedAt: serverTimestamp(),
+            });
+          } catch {
+            // Abaikan error statistik agar navigasi ke WhatsApp tetap lancar
+          }
+        }
+      })();
+    };
+
+    document.addEventListener('click', onDocumentClick);
+    return () => document.removeEventListener('click', onDocumentClick);
   }, []);
 
   // Tutup drawer / modal detail dengan Escape + kunci scroll body saat terbuka
@@ -2233,7 +2357,19 @@ export default function App() {
       {/* Footer sederhana */}
       <footer className="border-t border-[#3a8d63]/25 bg-[#06170f] pb-24">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-[#b8cabe] sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <p className="font-display text-sm text-[#f3f5ef]">Terapi Bang Dhona</p>
+          <div className="flex flex-col gap-1.5">
+            <p className="font-display text-sm text-[#f3f5ef]">Terapi Bang Dhona</p>
+            {siteStats && (
+              <p className="inline-flex items-center gap-1.5 text-[11px] text-[#b8cabe] tabular-nums">
+                <Users className="h-3.5 w-3.5 text-[#6ec495]" aria-hidden="true" />
+                <span>{siteStats.visits.toLocaleString('id-ID')} pengunjung</span>
+                <span className="text-[#d2b470]" aria-hidden="true">
+                  ·
+                </span>
+                <span>{siteStats.waClicks.toLocaleString('id-ID')} klik WhatsApp</span>
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap items-center gap-5">
             <a
               href={directChatUrl}
