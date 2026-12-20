@@ -11,6 +11,8 @@ import {
   HeartHandshake,
   Layers,
   Leaf,
+  LogIn,
+  LogOut,
   MapPin,
   MessageCircle,
   Minus,
@@ -21,6 +23,27 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  type Timestamp,
+} from 'firebase/firestore';
+import {
+  ADMIN_EMAIL,
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+} from './firebase';
 
 /* ============================================================================
    1. KONFIGURASI UTAMA (Gampang diedit di sini)
@@ -349,10 +372,51 @@ interface CartItem {
   qty: number;
 }
 
+interface ReviewItem {
+  id: string;
+  name: string;
+  service: string;
+  rating: number;
+  comment: string;
+  authorId: string;
+  createdAt: string;
+}
+
 const STORAGE_KEY = 'terapi-bang-dhona-cart-v1';
+
+const RATING_LABELS: Record<number, string> = {
+  1: 'Sangat kurang',
+  2: 'Kurang',
+  3: 'Cukup',
+  4: 'Puas',
+  5: 'Sangat puas',
+};
+
+const REVIEW_SERVICE_OPTIONS = [
+  'Pijat Terapi',
+  'Pijat Tradisional',
+  'Pijat Terapi + Tradisional',
+  'Hipnoterapi Personal',
+  'Minyak Racikan',
+];
 
 function formatRupiah(amount: number): string {
   return 'Rp' + amount.toLocaleString('id-ID');
+}
+
+function formatReviewDate(iso: string): string {
+  if (!iso) return 'Baru saja';
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return 'Baru saja';
+    return d.toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return 'Baru saja';
+  }
 }
 
 function loadInitialCart(): CartItem[] {
@@ -495,6 +559,23 @@ export default function App() {
   const [customerNote, setCustomerNote] = useState('');
   const [formError, setFormError] = useState('');
 
+  // State autentikasi & ulasan online (Firebase Firestore)
+  const [authReady, setAuthReady] = useState(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isAuthBusy, setIsAuthBusy] = useState(false);
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewsLoadError, setReviewsLoadError] = useState('');
+  const [reviewName, setReviewName] = useState('');
+  const [reviewService, setReviewService] = useState(REVIEW_SERVICE_OPTIONS[0]);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [reviewSavedNotice, setReviewSavedNotice] = useState(false);
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [deletingReviewId, setDeletingReviewId] = useState<string | null>(null);
+
   // Simpan keranjang ke localStorage
   useEffect(() => {
     try {
@@ -503,6 +584,57 @@ export default function App() {
       // Abaikan jika storage penuh atau diblokir browser
     }
   }, [cart]);
+
+  // Pantau status login Google
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setAuthReady(true);
+      if (user?.displayName) {
+        setReviewName((prev) => (prev.trim() ? prev : user.displayName!.slice(0, 60)));
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Muat ulasan terbaru secara real-time dari Firestore (dibatasi 50 data)
+  useEffect(() => {
+    const path = 'reviews';
+    const reviewsQuery = query(
+      collection(db, path),
+      orderBy('createdAt', 'desc'),
+      limit(50)
+    );
+    const unsubscribe = onSnapshot(
+      reviewsQuery,
+      (snapshot) => {
+        const items: ReviewItem[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          const ts = data.createdAt as Timestamp | null | undefined;
+          return {
+            id: docSnap.id,
+            name: typeof data.name === 'string' ? data.name : '',
+            service:
+              typeof data.service === 'string' ? data.service : REVIEW_SERVICE_OPTIONS[0],
+            rating: typeof data.rating === 'number' ? data.rating : 5,
+            comment: typeof data.comment === 'string' ? data.comment : '',
+            authorId: typeof data.authorId === 'string' ? data.authorId : '',
+            createdAt:
+              ts && typeof ts.toDate === 'function' ? ts.toDate().toISOString() : '',
+          };
+        });
+        setReviews(items);
+        setReviewsLoading(false);
+        setReviewsLoadError('');
+      },
+      (error) => {
+        setReviewsLoading(false);
+        setReviewsLoadError('Ulasan belum dapat dimuat saat ini. Coba muat ulang halaman.');
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    );
+    return unsubscribe;
+  }, []);
 
   // Tutup drawer / modal detail dengan Escape + kunci scroll body saat terbuka
   useEffect(() => {
@@ -732,6 +864,120 @@ export default function App() {
     (item) => item.id === 'hipnoterapi-personal'
   )?.approaches?.find((a) => a.value === selectedApproach);
 
+  const averageReviewRating = useMemo(() => {
+    if (reviews.length === 0) return null;
+    const total = reviews.reduce((sum, item) => sum + item.rating, 0);
+    return (total / reviews.length).toFixed(1).replace('.', ',');
+  }, [reviews]);
+
+  const isAdminUser = Boolean(
+    currentUser?.emailVerified && currentUser?.email === ADMIN_EMAIL
+  );
+
+  const handleSignInWithGoogle = async () => {
+    if (isAuthBusy) return;
+    setIsAuthBusy(true);
+    setReviewError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (
+        code !== 'auth/popup-closed-by-user' &&
+        code !== 'auth/cancelled-popup-request'
+      ) {
+        setReviewError('Gagal masuk dengan Google. Pastikan pop-up browser diizinkan.');
+      }
+    } finally {
+      setIsAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+    } catch {
+      // Abaikan jika gagal keluar
+    }
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!currentUser) {
+      setReviewError('Masuk dengan Google dulu sebelum mengirim ulasan.');
+      return;
+    }
+    if (!currentUser.emailVerified) {
+      setReviewError('Akun Google kamu belum terverifikasi untuk mengirim ulasan.');
+      return;
+    }
+
+    const cleanName = reviewName.trim().slice(0, 60);
+    const cleanComment = reviewComment.trim().slice(0, 500);
+    const safeRating = Math.round(reviewRating);
+    if (!cleanName) {
+      setReviewError('Isi nama dulu sebelum mengirim ulasan.');
+      return;
+    }
+    if (!REVIEW_SERVICE_OPTIONS.includes(reviewService)) {
+      setReviewError('Pilih layanan atau produk yang valid.');
+      return;
+    }
+    if (safeRating < 1 || safeRating > 5) {
+      setReviewError('Pilih jumlah bintang terlebih dahulu.');
+      return;
+    }
+    if (cleanComment.length < 5) {
+      setReviewError('Tulis ulasan singkat minimal 5 karakter.');
+      return;
+    }
+
+    setIsSubmittingReview(true);
+    setReviewError('');
+    const path = 'reviews';
+    try {
+      await addDoc(collection(db, path), {
+        name: cleanName,
+        service: reviewService,
+        rating: safeRating,
+        comment: cleanComment,
+        authorId: currentUser.uid,
+        createdAt: serverTimestamp(),
+      });
+      setReviewComment('');
+      setReviewRating(5);
+      setHoverRating(0);
+      setReviewSavedNotice(true);
+      window.setTimeout(() => setReviewSavedNotice(false), 3000);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : '';
+      if (msg.toLowerCase().includes('quota')) {
+        setReviewError(
+          'Kuota penyimpanan harian sedang penuh. Silakan coba lagi besok.'
+        );
+      } else {
+        setReviewError('Ulasan gagal dikirim. Silakan coba beberapa saat lagi.');
+      }
+      handleFirestoreError(error, OperationType.CREATE, path);
+    } finally {
+      setIsSubmittingReview(false);
+    }
+  };
+
+  const handleDeleteReview = async (id: string) => {
+    if (!currentUser || deletingReviewId) return;
+    setDeletingReviewId(id);
+    const path = `reviews/${id}`;
+    try {
+      await deleteDoc(doc(db, 'reviews', id));
+    } catch (error) {
+      setReviewError('Gagal menghapus ulasan.');
+      handleFirestoreError(error, OperationType.DELETE, path);
+    } finally {
+      setDeletingReviewId(null);
+    }
+  };
+
   return (
     <div
       ref={pageRef}
@@ -766,10 +1012,10 @@ export default function App() {
               Minyak
             </a>
             <a
-              href="#tentang"
+              href="#ulasan"
               className="shrink-0 whitespace-nowrap transition-colors hover:text-[#f3f5ef]"
             >
-              Tentang
+              Ulasan
             </a>
             <a
               href="#lokasi"
@@ -1509,7 +1755,368 @@ export default function App() {
         </section>
 
         {/* ====================================================================
-            4. LOKASI & CATATAN
+            4. ULASAN & RATING BINTANG (Tersimpan online via Firebase Firestore)
+            ==================================================================== */}
+        <section
+          id="ulasan"
+          className="reveal-section border-b border-[#3a8d63]/25 bg-[#092116]/60"
+        >
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8 lg:py-16">
+            <div className="flex flex-col gap-3 border-b border-[#3a8d63]/25 pb-6 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold tracking-[0.12em] text-[#d2b470] uppercase">
+                  Testimoni &amp; Pengalaman
+                </p>
+                <h2 className="font-display mt-1 text-2xl font-medium tracking-tight text-[#f3f5ef] sm:text-3xl">
+                  Ulasan &amp; Rating Bintang
+                </h2>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#c7d7cc] sm:text-sm">
+                <a
+                  href={BUSINESS_INFO.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-medium text-[#f3f5ef] hover:text-[#6ec495]"
+                >
+                  <Star
+                    className="h-4 w-4 fill-[#d2b470] text-[#d2b470]"
+                    aria-hidden="true"
+                  />
+                  <span className="tabular-nums">
+                    {BUSINESS_INFO.googleRating} ({BUSINESS_INFO.googleReviewCount}{' '}
+                    ulasan Google)
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#6ec495]" aria-hidden="true" />
+                </a>
+                {averageReviewRating && (
+                  <>
+                    <span className="text-[#d2b470]" aria-hidden="true">
+                      ·
+                    </span>
+                    <span className="tabular-nums">
+                      Ulasan di sini: <strong className="text-[#f3f5ef]">{averageReviewRating}</strong> ({reviews.length})
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
+              {/* Form tulis ulasan */}
+              <form
+                onSubmit={handleSubmitReview}
+                className="rounded-xl border border-[#3a8d63]/30 bg-[#081e14] p-5 sm:p-6 lg:col-span-5"
+              >
+                <h3 className="font-display text-lg font-medium text-[#f3f5ef]">
+                  Tulis Ulasan Kamu
+                </h3>
+                <p className="mt-1 text-xs text-[#b8cabe]">
+                  Ceritakan pengalaman pijat, hipnoterapi, atau pemakaian minyak.
+                </p>
+
+                {/* Status login Google */}
+                {authReady && (
+                  <div className="mt-4 flex items-center justify-between gap-2 rounded-lg border border-[#3a8d63]/30 bg-[#06170f]/80 px-3 py-2">
+                    {currentUser ? (
+                      <>
+                        <span className="truncate text-xs text-[#dce6de]">
+                          Masuk sebagai{' '}
+                          <strong className="font-medium text-[#f3f5ef]">
+                            {currentUser.displayName || currentUser.email}
+                          </strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleSignOut}
+                          className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-[11px] font-medium text-[#b8cabe] transition-colors hover:bg-[#113d29] hover:text-[#f3f5ef]"
+                        >
+                          <LogOut className="h-3 w-3" aria-hidden="true" />
+                          <span>Keluar</span>
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <span className="text-xs text-[#b8cabe]">
+                          Masuk dengan Google untuk mengirim ulasan.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleSignInWithGoogle}
+                          disabled={isAuthBusy}
+                          className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-md border border-[#3a8d63]/55 bg-[#113d29] px-3 text-xs font-medium text-[#f3f5ef] transition-colors hover:bg-[#19573b] disabled:opacity-60"
+                        >
+                          <LogIn className="h-3.5 w-3.5 text-[#6ec495]" aria-hidden="true" />
+                          <span>{isAuthBusy ? 'Membuka...' : 'Masuk Google'}</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Pilih Bintang */}
+                <div className="mt-4">
+                  <span className="mb-1.5 block text-xs text-[#dce6de]">
+                    Rating Bintang
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((starValue) => {
+                      const activeValue = hoverRating || reviewRating;
+                      const isFilled = starValue <= activeValue;
+                      return (
+                        <button
+                          key={starValue}
+                          type="button"
+                          onClick={() => {
+                            setReviewRating(starValue);
+                            if (reviewError) setReviewError('');
+                          }}
+                          onMouseEnter={() => setHoverRating(starValue)}
+                          onMouseLeave={() => setHoverRating(0)}
+                          aria-label={`Beri ${starValue} bintang`}
+                          aria-pressed={reviewRating === starValue}
+                          className="flex h-10 w-10 items-center justify-center rounded-md transition-transform duration-150 hover:scale-110 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d2b470]"
+                        >
+                          <Star
+                            className={`h-6 w-6 transition-colors ${
+                              isFilled
+                                ? 'fill-[#d2b470] text-[#d2b470]'
+                                : 'text-[#486e58]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      );
+                    })}
+                    <span className="ml-2 text-xs font-medium text-[#dce6de] tabular-nums">
+                      {hoverRating || reviewRating}/5 ·{' '}
+                      {RATING_LABELS[hoverRating || reviewRating]}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Nama */}
+                <div className="mt-4">
+                  <label
+                    htmlFor="review-name"
+                    className="mb-1 block text-xs text-[#dce6de]"
+                  >
+                    Nama <span className="text-[#d2b470]">*</span>
+                  </label>
+                  <input
+                    id="review-name"
+                    type="text"
+                    maxLength={60}
+                    value={reviewName}
+                    onChange={(e) => {
+                      setReviewName(e.target.value);
+                      if (reviewError) setReviewError('');
+                    }}
+                    placeholder="Nama kamu"
+                    className="h-10 w-full rounded-md border border-[#3a8d63]/45 bg-[#06170f] px-3 text-sm text-[#f3f5ef] placeholder-[#b8cabe]/70 focus:border-[#6ec495] focus:outline-none"
+                  />
+                </div>
+
+                {/* Pilihan layanan */}
+                <div className="mt-3.5">
+                  <label
+                    htmlFor="review-service"
+                    className="mb-1 block text-xs text-[#dce6de]"
+                  >
+                    Layanan / Produk
+                  </label>
+                  <select
+                    id="review-service"
+                    value={reviewService}
+                    onChange={(e) => setReviewService(e.target.value)}
+                    className="select-dark h-10 w-full rounded-md border border-[#3a8d63]/45 bg-[#06170f] px-3 text-sm text-[#f3f5ef] focus:border-[#6ec495] focus:outline-none"
+                  >
+                    {REVIEW_SERVICE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Isi ulasan */}
+                <div className="mt-3.5">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="review-comment"
+                      className="text-xs text-[#dce6de]"
+                    >
+                      Ulasan <span className="text-[#d2b470]">*</span>
+                    </label>
+                    <span className="text-[11px] text-[#b8cabe] tabular-nums">
+                      {reviewComment.length}/500
+                    </span>
+                  </div>
+                  <textarea
+                    id="review-comment"
+                    rows={3}
+                    maxLength={500}
+                    value={reviewComment}
+                    onChange={(e) => {
+                      setReviewComment(e.target.value);
+                      if (reviewError) setReviewError('');
+                    }}
+                    placeholder="Tulis kesan atau pengalamanmu di sini..."
+                    className="w-full rounded-md border border-[#3a8d63]/45 bg-[#06170f] px-3 py-2 text-sm text-[#f3f5ef] placeholder-[#b8cabe]/70 focus:border-[#6ec495] focus:outline-none"
+                  />
+                </div>
+
+                {reviewError && (
+                  <p role="alert" className="mt-2.5 text-xs font-medium text-[#e8cf91]">
+                    {reviewError}
+                  </p>
+                )}
+
+                {reviewSavedNotice && (
+                  <p
+                    role="status"
+                    className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium text-[#6ec495]"
+                  >
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Ulasan berhasil disimpan. Terima kasih!</span>
+                  </p>
+                )}
+
+                {currentUser ? (
+                  <button
+                    type="submit"
+                    disabled={isSubmittingReview}
+                    className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1e6f4a] px-4 text-sm font-medium text-[#f3f5ef] transition-colors hover:bg-[#248257] active:scale-[0.98] disabled:opacity-60"
+                  >
+                    <span>
+                      {isSubmittingReview ? 'Mengirim Ulasan...' : 'Kirim Ulasan'}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSignInWithGoogle}
+                    disabled={isAuthBusy}
+                    className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-[#1e6f4a] px-4 text-sm font-medium text-[#f3f5ef] transition-colors hover:bg-[#248257] active:scale-[0.98] disabled:opacity-60"
+                  >
+                    <LogIn className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {isAuthBusy ? 'Membuka Google...' : 'Masuk dengan Google & Kirim'}
+                    </span>
+                  </button>
+                )}
+
+                <p className="mt-2.5 text-center text-[11px] text-[#b8cabe]">
+                  Ulasan tersimpan secara online untuk semua pengunjung.
+                </p>
+              </form>
+
+              {/* Daftar ulasan tersimpan */}
+              <div className="lg:col-span-7">
+                {reviewsLoading ? (
+                  <div className="rounded-xl border border-[#3a8d63]/25 bg-[#081e14]/70 px-6 py-10 text-center text-sm text-[#b8cabe]">
+                    Memuat ulasan...
+                  </div>
+                ) : reviewsLoadError ? (
+                  <div className="rounded-xl border border-[#d2b470]/35 bg-[#081e14]/70 px-6 py-8 text-center text-sm text-[#e8cf91]">
+                    {reviewsLoadError}
+                  </div>
+                ) : reviews.length === 0 ? (
+                  <div className="rounded-xl border border-[#3a8d63]/25 bg-[#081e14]/70 px-6 py-10 text-center">
+                    <div className="mx-auto flex items-center justify-center gap-1 text-[#486e58]">
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <Star key={n} className="h-5 w-5" aria-hidden="true" />
+                      ))}
+                    </div>
+                    <p className="font-display mt-3 text-lg text-[#f3f5ef]">
+                      Belum ada ulasan di sini
+                    </p>
+                    <p className="mx-auto mt-1 max-w-sm text-sm text-[#b8cabe]">
+                      Jadilah yang pertama menulis pengalamanmu di kolom sebelah kiri, atau
+                      lihat ulasan pelanggan di Google Maps.
+                    </p>
+                    <a
+                      href={BUSINESS_INFO.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-5 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#3a8d63]/45 bg-[#06170f]/75 px-4 text-xs font-medium text-[#f3f5ef] transition-colors hover:border-[#6ec495] sm:text-sm"
+                    >
+                      <span>Lihat {BUSINESS_INFO.googleReviewCount} Ulasan Google Maps</span>
+                      <ArrowUpRight className="h-3.5 w-3.5 text-[#6ec495]" aria-hidden="true" />
+                    </a>
+                  </div>
+                ) : (
+                  <ul className="space-y-4">
+                    {reviews.map((rev) => (
+                      <li
+                        key={rev.id}
+                        className="rounded-xl border border-[#3a8d63]/28 bg-[#081e14] p-5"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div
+                              className="flex items-center gap-0.5"
+                              aria-label={`${rev.rating} dari 5 bintang`}
+                            >
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <Star
+                                  key={n}
+                                  className={`h-4 w-4 ${
+                                    n <= rev.rating
+                                      ? 'fill-[#d2b470] text-[#d2b470]'
+                                      : 'text-[#486e58]'
+                                  }`}
+                                  aria-hidden="true"
+                                />
+                              ))}
+                              <span className="ml-2 text-xs text-[#b8cabe] tabular-nums">
+                                {rev.rating}.0
+                              </span>
+                            </div>
+
+                            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                              <span className="font-medium text-[#f3f5ef]">{rev.name}</span>
+                              <span className="text-[#d2b470]" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="text-xs text-[#b8cabe]">{rev.service}</span>
+                              <span className="text-[#d2b470]" aria-hidden="true">
+                                ·
+                              </span>
+                              <span className="text-xs text-[#b8cabe]">
+                                {formatReviewDate(rev.createdAt)}
+                              </span>
+                            </div>
+                          </div>
+
+                          {currentUser &&
+                            (currentUser.uid === rev.authorId || isAdminUser) && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteReview(rev.id)}
+                                disabled={deletingReviewId === rev.id}
+                                aria-label={`Hapus ulasan ${rev.name}`}
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[#b8cabe] transition-colors hover:bg-[#113d29] hover:text-[#f3f5ef] disabled:opacity-50"
+                              >
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            )}
+                        </div>
+
+                        <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#dce6de]">
+                          {rev.comment}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ====================================================================
+            5. LOKASI & CATATAN
             ==================================================================== */}
         <section
           id="lokasi"

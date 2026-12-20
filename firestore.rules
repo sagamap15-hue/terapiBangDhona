@@ -1,0 +1,83 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isVerifiedUser() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'sagamap.15@gmail.com';
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'name',
+          'service',
+          'rating',
+          'comment',
+          'authorId',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'service',
+          'rating',
+          'comment',
+          'authorId',
+          'createdAt'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 60
+        && data['service'] is string
+        && data['service'] in [
+          'Pijat Terapi',
+          'Pijat Tradisional',
+          'Pijat Terapi + Tradisional',
+          'Hipnoterapi Personal',
+          'Minyak Racikan'
+        ]
+        && data.rating is int
+        && data.rating >= 1
+        && data.rating <= 5
+        && data.comment is string
+        && data.comment.size() >= 5
+        && data.comment.size() <= 500
+        && data.authorId is string
+        && data.authorId.size() >= 1
+        && data.authorId.size() <= 128
+        && data.authorId.matches('^[a-zA-Z0-9_-]+$')
+        && data.authorId == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /reviews/{reviewId} {
+      // Public testimonial read access (no PII stored in review documents)
+      allow get: if isValidId(reviewId);
+      allow list: if request.query.limit != null && request.query.limit <= 50;
+
+      // Only verified signed-in users may create valid reviews with server timestamp
+      allow create: if isVerifiedUser()
+        && isValidId(reviewId)
+        && isValidReview(request.resource.data);
+
+      // Reviews are immutable once published
+      allow update: if false;
+
+      // Only the review author or the verified admin may delete a review
+      allow delete: if isVerifiedUser()
+        && isValidId(reviewId)
+        && (resource.data.authorId == request.auth.uid || isAdmin());
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "Review": {
+      "title": "Review",
+      "description": "Public customer review and 1-5 star rating for Terapi Bang Dhona services or massage oils.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Reviewer display name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "service": {
+          "type": "string",
+          "description": "Selected service or product category.",
+          "enum": [
+            "Pijat Terapi",
+            "Pijat Tradisional",
+            "Pijat Terapi + Tradisional",
+            "Hipnoterapi Personal",
+            "Minyak Racikan"
+          ]
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Short review text.",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authenticated reviewer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the review was created."
+        }
+      },
+      "required": ["name", "service", "rating", "comment", "authorId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/Review"
+      },
+      "description": "Publicly readable customer reviews written by verified Google-authenticated users. Authors and admin may delete reviews."
+    }
+  }
+}
