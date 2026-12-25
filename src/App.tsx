@@ -83,11 +83,10 @@ const IMAGES = {
   minyakSuperHangat: '/assets/aistudio/291ae38c-e8dc-4d77-b9d3-209fde720d7c_5e3f3ac4.jpeg',
   minyakDuet: '/assets/aistudio/1457211a-1b9a-4aa5-a72a-92592b646f94_b0bca753.jpeg',
   sertifikat: '/assets/sertifikat_bang_dhona.jpg',
-  // Opsional: isi URL foto asli layanan pijat/hipnoterapi di bawah kalau nanti ada
-  pijatTerapi: '',
-  pijatTradisional: '',
-  pijatKombinasi: '',
-  hipnoterapi: '',
+  pijatTerapi: '/assets/aistudio/994eefea-cbdd-4e4c-a6a4-e32827633d1c_a023b348.jpeg',
+  pijatTradisional: '/assets/aistudio/f9590097-0d63-472e-b52a-8c1e9027df99_4a1458a7.jpeg',
+  pijatKombinasi: '/assets/aistudio/1457211a-1b9a-4aa5-a72a-92592b646f94_b0bca753.jpeg',
+  hipnoterapi: '/assets/aistudio/2f2c13b2-1a53-4585-b5a8-5618acd8a600_bf75cb25.jpeg',
 };
 
 /* Helper membuat link chat WhatsApp otomatis */
@@ -152,6 +151,8 @@ interface CatalogItem {
   complaints?: string;
   suitableFor?: string[];
   image?: string;
+  imageFit?: 'light-contain' | 'dark-contain' | 'cover';
+  imagePosition?: string;
   visualKey?: ServiceVisualKey;
   visualLabel?: string;
   isOil: boolean;
@@ -193,6 +194,8 @@ const CATALOG_ITEMS: CatalogItem[] = [
     complaints:
       'Sakit Pinggang, Sakit Lutut, Saraf Kejepit, Nyeri dari Pinggang sampai kaki, Kaki Kesemutan, Kaki Terkilir, Sakit Punggung dan Belikat, Sakit Pundak, Frozen Shoulder, Tangan Kesemutan, Tangan Terkilir, Asam Lambung, Sakit Perut, Migren, Vertigo, Insomnia, Keluhan Mata, Sinusitis, Telinga Berdengung, Dada Sesak, Vitalitas Pria dan Wanita, Nyeri Haid, Menstruasi Tidak Lancar, Kesuburan Wanita, Ejakulasi Dini, Darah Tinggi, Darah Rendah, Asam Urat, Kolesterol, Diabetes, Jantung, Turun Bero, Pasca Stroke, dll.',
     image: IMAGES.pijatTerapi,
+    imageFit: 'cover',
+    imagePosition: 'object-[center_48%]',
     visualKey: 'terapi',
     visualLabel: 'Akupresur · Refleksi · Stretching · Kretek',
     isOil: false,
@@ -218,6 +221,8 @@ const CATALOG_ITEMS: CatalogItem[] = [
       'Membutuhkan relaksasi dan istirahat tubuh.',
     ],
     image: IMAGES.pijatTradisional,
+    imageFit: 'cover',
+    imagePosition: 'object-[center_40%]',
     visualKey: 'tradisional',
     visualLabel: 'Full Body Relaksasi',
     isOil: false,
@@ -254,6 +259,7 @@ const CATALOG_ITEMS: CatalogItem[] = [
       'Ingin relaksasi menyeluruh tanpa mengabaikan titik keluhan utama.',
     ],
     image: IMAGES.pijatKombinasi,
+    imageFit: 'light-contain',
     visualKey: 'kombinasi',
     visualLabel: 'Full Body + Fokus Keluhan',
     isOil: false,
@@ -272,6 +278,8 @@ const CATALOG_ITEMS: CatalogItem[] = [
     fullIntro:
       'Sesi pendampingan psikis dan spiritual yang dilakukan dengan tenang, sesuai kebutuhan klien untuk membantu menata pikiran, emosi, serta ketenangan batin.',
     image: IMAGES.hipnoterapi,
+    imageFit: 'cover',
+    imagePosition: 'object-[center_36%]',
     visualKey: 'hipnoterapi',
     visualLabel: 'Konvensional · Munajat Batin',
     isOil: false,
@@ -495,8 +503,8 @@ function ServiceCoverPanel({
 function CardMedia({ item }: { item: CatalogItem }) {
   const [failed, setFailed] = useState(false);
 
-  // Minyak asli Bang Dhona: pakai foto botol asli di atas alas putih bersih agar menyatu rapi
-  if (item.isOil && item.image && !failed) {
+  // Foto asli produk/minyak di atas alas putih bersih agar menyatu rapi
+  if (item.image && !failed && (item.isOil || item.imageFit === 'light-contain')) {
     return (
       <div className="flex h-full w-full items-center justify-center rounded-lg bg-[#fafaf7] p-2 sm:p-3">
         <img
@@ -510,16 +518,23 @@ function CardMedia({ item }: { item: CatalogItem }) {
     );
   }
 
-  // Jika nanti user menambahkan foto asli untuk layanan pijat/hipnoterapi
-  if (!item.isOil && item.image && !failed) {
+  // Foto asli profil / sertifikat di atas alas gelap agar tidak terpotong
+  if (item.image && !failed) {
+    const isDarkContain = item.imageFit === 'dark-contain';
     return (
-      <div className="h-full w-full overflow-hidden rounded-lg bg-[#07160d]">
+      <div
+        className={`flex h-full w-full items-center justify-center overflow-hidden rounded-lg ${
+          isDarkContain ? 'bg-[#030806] p-1.5' : 'bg-[#07160d]'
+        }`}
+      >
         <img
           src={item.image}
           alt={item.name}
           loading="lazy"
           onError={() => setFailed(true)}
-          className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+          className={`h-full w-full ${
+            isDarkContain ? 'object-contain' : `object-cover ${item.imagePosition ?? 'object-center'}`
+          } transition-transform duration-300 ease-out group-hover:scale-[1.03]`}
         />
       </div>
     );
@@ -673,12 +688,15 @@ export default function App() {
           alreadyVisited = true;
         }
 
-        if (!alreadyVisited) {
+        const markVisited = () => {
           try {
             window.localStorage.setItem(VISITED_STORAGE_KEY, '1');
           } catch {
             // Abaikan jika localStorage diblokir
           }
+        };
+
+        if (!alreadyVisited) {
           if (!snap.exists()) {
             try {
               await setDoc(statsRef, {
@@ -686,12 +704,14 @@ export default function App() {
                 waClicks: 0,
                 updatedAt: serverTimestamp(),
               });
+              markVisited();
               setSiteStats({ visits: 1, waClicks: 0 });
             } catch {
               await updateDoc(statsRef, {
                 visits: increment(1),
                 updatedAt: serverTimestamp(),
               });
+              markVisited();
               const updated = await getDoc(statsRef);
               if (updated.exists()) {
                 setSiteStats({
@@ -711,6 +731,7 @@ export default function App() {
               visits: increment(1),
               updatedAt: serverTimestamp(),
             });
+            markVisited();
             setSiteStats({ visits: currentVisits + 1, waClicks: currentWaClicks });
           }
         } else if (snap.exists()) {
@@ -2789,6 +2810,12 @@ export default function App() {
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-sm leading-relaxed text-[#dce6de]">
+              {detailItem.image && (
+                <div className="aspect-[16/9] max-h-56 w-full overflow-hidden rounded-xl border border-[#3a8d63]/25">
+                  <CardMedia item={detailItem} />
+                </div>
+              )}
+
               <p>{detailItem.fullIntro ?? detailItem.description}</p>
 
               {detailItem.techniques && (
