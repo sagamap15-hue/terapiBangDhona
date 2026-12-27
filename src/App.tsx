@@ -78,7 +78,7 @@ const BUSINESS_INFO = {
 
 /* Semua URL gambar asli di satu objek — tanpa gambar AI */
 const IMAGES = {
-  heroProfil: '/assets/aistudio/9b04ffa9-d44c-445e-931a-da794d162611_aad68730.jpeg',
+  heroProfil: '/assets/aistudio/c394b6f3-d56c-4638-9a53-831e67e246ef_bade64eb.jpeg',
   minyakRelaksasi: '/assets/aistudio/b958c8dd-61b6-4192-b135-5cfb37e9ea05_1265473a.jpeg',
   minyakSuperHangat: '/assets/aistudio/291ae38c-e8dc-4d77-b9d3-209fde720d7c_5e3f3ac4.jpeg',
   minyakDuet: '/assets/aistudio/1457211a-1b9a-4aa5-a72a-92592b646f94_b0bca753.jpeg',
@@ -1135,9 +1135,14 @@ export default function App() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6 lg:px-8">
           <a
             href="#beranda"
-            className="font-display shrink-0 whitespace-nowrap text-base font-medium tracking-tight text-[#f3f5ef] sm:text-lg"
+            className="font-display inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap text-base font-medium tracking-tight text-[#f3f5ef] sm:text-lg"
           >
-            Terapi Bang Dhona
+            <img
+              src={IMAGES.heroProfil}
+              alt=""
+              className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-[#d2b470]/60"
+            />
+            <span>Terapi Bang Dhona</span>
           </a>
 
           <nav
@@ -1282,7 +1287,7 @@ export default function App() {
               <div className="flex aspect-[16/10] w-full items-center justify-center overflow-hidden rounded-2xl border border-[#3a8d63]/40 bg-black p-2 shadow-[0_24px_55px_-22px_rgba(0,0,0,0.82)] sm:p-3">
                 <img
                   src={IMAGES.heroProfil}
-                  alt="Profil dan logo resmi Terapi Bang Dhona — Pijat Terapi & Hipnoterapi 0877 8627 6777"
+                  alt="Logo resmi Terapi Bang Dhona — Massage & Hypnotherapy beserta Minyak Terapi"
                   className="h-full w-full object-contain"
                 />
               </div>
