@@ -85,7 +85,7 @@ const IMAGES = {
   sertifikat: '/assets/sertifikat_bang_dhona.jpg',
   pijatTerapi: '/assets/aistudio/994eefea-cbdd-4e4c-a6a4-e32827633d1c_a023b348.jpeg',
   pijatTradisional: '/assets/aistudio/f9590097-0d63-472e-b52a-8c1e9027df99_4a1458a7.jpeg',
-  pijatKombinasi: '/assets/aistudio/1457211a-1b9a-4aa5-a72a-92592b646f94_b0bca753.jpeg',
+  pijatKombinasi: '/assets/aistudio/IMG_0955_1ef95078.jpeg',
   hipnoterapi: '/assets/aistudio/2f2c13b2-1a53-4585-b5a8-5618acd8a600_bf75cb25.jpeg',
 };
 
@@ -259,7 +259,8 @@ const CATALOG_ITEMS: CatalogItem[] = [
       'Ingin relaksasi menyeluruh tanpa mengabaikan titik keluhan utama.',
     ],
     image: IMAGES.pijatKombinasi,
-    imageFit: 'light-contain',
+    imageFit: 'cover',
+    imagePosition: 'object-[center_36%]',
     visualKey: 'kombinasi',
     visualLabel: 'Full Body + Fokus Keluhan',
     isOil: false,
